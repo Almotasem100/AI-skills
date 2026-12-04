@@ -131,12 +131,13 @@ the same way, and say in your reply which side the code supports and why.
 ## Fix the blockers, then ask before publishing
 
 <!-- LOCAL CHANGE (agent-setup, 2026-09-25): upstream says "Don't stop to ask about blockers. Verify, fix,
-push, keep watching, report what you did." Changed so nothing is pushed or posted without the user's
-approval. See UPSTREAM.md. -->
-Don't stop to ask whether to *fix* blockers: verify and fix them locally. But **never push, reply or resolve
-without the user's approval.** Once the round's fixes are committed locally and the gate passes, show the
-user in one message: the commits to push, and every reply you intend to post (confirmed, rejected, deferred).
-Push and post only after they say yes. One approval covers the whole round.
+push, keep watching, report what you did." Changed so nothing is pushed, posted, issue-created or resolved
+without the user's approval. See UPSTREAM.md. -->
+Don't stop to ask whether to *fix* blockers: verify and fix them locally. But **never push, post a reply,
+create a tracking issue or resolve a thread without the user's approval.** Once the round's fixes are
+committed locally and the gate passes, show the user in one message: the commits to push, every reply
+you intend to post (confirmed, rejected, deferred), and any tracking issue to create with its title and
+description. Push, post, create and resolve only after they say yes. One approval covers the whole round.
 
 - Reproduce first where you can. A probe that fails before the fix and passes after is what separates
   a real fix from a plausible edit. This matters most on findings you initially disagreed with. Those
@@ -160,7 +161,7 @@ confirm the remote SHA. Only then close the loops:
 - Confirmed: reply naming the fix commit, then resolve.
 - Rejected: reply with concrete evidence, then resolve. No push needed; these can close as soon as the user
   approves the reply (LOCAL CHANGE).
-- Deferred: create the agreed issue, reply with its link, then resolve.
+- Deferred: create the approved issue, reply with its link, then resolve. <!-- LOCAL CHANGE -->
 
 Non-blocker fixes the user approves ride the next consolidated push, never a dedicated push of their
 own. There is no re-review-exempt push: every push, including a final docs-only or nit-only one, must

@@ -24,13 +24,14 @@ node "<skill-dir>/scripts/relay.mjs" --brief brief.txt --cd /path/to/repo
 
 (`<skill-dir>` is wherever this skill is installed - the folder containing its `SKILL.md`.)
 
+<!-- LOCAL CHANGE: read-only requests do not enforce no edits. -->
 Options:
 
 | Flag | Effect |
 | --- | --- |
 | `--brief <file>` | The brief. Omit it to read the brief from stdin before passing it to `agy --print`. |
 | `--cd <dir>` | Working root for Antigravity (default: current directory). |
-| `--lane <name>` | Fleet lane from `delegate-setup` config. Applies that lane's dials; fails if the lane's `implementer` is not this relay. Explicit dial flags win. |
+| `--lane <name>` | Fleet lane from `delegate-setup` config. Applies that lane's dials; fails if the lane's `implementer` is not this relay. Explicit dial flags win. Per-orchestrator global fleets: export `DELEGATE_ORCHESTRATOR=<identity>` with the dispatch — the relay passes its environment to the fleet resolver, never guessing the identity from the implementer key, and an invalid or unconfigured selector exits 2 before the implementer starts. See the delegate-setup fleet schema. |
 | `--model <name>` | Antigravity model label. Optional; a fresh run can use Antigravity's configured default. |
 | `--effort <level>` | Reasoning effort: `low`, `medium`, or `high` (passed as agy's own `--effort`). |
 | `--project <id>` | Use an existing Antigravity project. |
@@ -38,7 +39,7 @@ Options:
 | `--resume-last` | Continue the most recent Antigravity conversation; send only the delta brief. |
 | `--conversation <id>` | Continue a specific Antigravity conversation; send only the delta brief. |
 | `--sandbox` | Enable Antigravity's terminal sandbox for the run. |
-| `--read-only` | Run under agy's sandbox with tool approval auto-granted inside it (`--sandbox --dangerously-skip-permissions`); reads and writes are both confined to the workspace — a write appears to succeed to the agent but is overlaid and discarded. Mutually exclusive with `--dangerously-skip-permissions` as a flag (that flag alone, without the sandbox, is full access). |
+| `--read-only` | Request review with `--sandbox` only; the relay does not pass `--dangerously-skip-permissions`. The terminal sandbox does not constrain Antigravity's Edit tool. `readOnlyViolation` detects covered Git-visible changes after dispatch; it is not enforcement. |
 | `--dangerously-skip-permissions` | Pass Antigravity's permission-bypass flag; mutually exclusive with `--read-only`. Never use this unless the human explicitly accepts it. |
 | `--print-timeout <duration>` | Timeout agy itself applies to print mode (default: `30m`). |
 | `--timeout <dur>` | Relay-side watchdog (e.g. `30m`); overrides the default of `--print-timeout` plus a 60s grace. On expiry the relay attempts to stop the agy process tree and `result.json` gets `status: "timeout"`. Set it explicitly when agy may hang past its own print timeout. Malformed, zero, and out-of-range durations are rejected; the maximum is `596h31m23s`. |
@@ -49,6 +50,7 @@ Options:
 Artifacts default to the system temp dir on purpose: the repo under review stays clean, so the
 touched-files report shows only Antigravity's edits and nothing of the helper's own.
 
+<!-- LOCAL CHANGE: distinguish requested/logged modes from enforcement. -->
 ## The result
 
 Before any write retry, confirm from process or session evidence that the prior implementer
@@ -63,10 +65,16 @@ stopped or never started. <!-- LOCAL CHANGE -->
 - `signal` - the signal that killed the child, otherwise `null`
 - `agyVersion` - inferred from `agy changelog` when available
 - `projectId` / `conversationId` - parsed from the Antigravity log when present
+- `agentMode` / `toolPermission` - the agent mode (`auto`, `accept-edits`, or `default`) and
+  `toolPermission` setting agy logged for the run; `null` when the log lacks them. These are
+  diagnostic observations, not proof that access was enforced.
 - `finalMessage` - Antigravity's stdout response
 - `touchedFiles` - `git status --porcelain` lines in the working root: your review starting point.
   `null` (not `[]`) when git cannot report; `[]` means git ran and the tree is clean
-- `readOnlyViolation` - `true` when fingerprints prove a working-tree change, `false` when coverage is complete and proves none, and `null` when fingerprinting was incomplete or the run was not `--read-only`
+- `readOnlyViolation` - `true` when fingerprints detect a covered working-tree change, `false` when
+  coverage detects none, and `null` when fingerprinting was incomplete or the run was not
+  `--read-only`. This tripwire detects changes; it does not block them, and extra `--add-dir`
+  workspaces are outside its coverage.
 - `briefPath` / `finalPath` / `logPath` / `stderrPath` - the exact brief, final message, Antigravity
   log, and stderr capture
 - `workdir`, `model`, `effort`, `stallTimeout` (the `--stall-timeout` you passed, or `null`), `project` (the `--project` you passed, vs `projectId` parsed from the log),
@@ -123,6 +131,8 @@ process has exited and `result.json` is written.
   Common causes: auth lapse, an unknown model label, timeout, or a permission the run needed.
 - **Headless write permission denied:** the relay detects Antigravity's `no output produced ...
   auto-denied` stderr sentinel, reports `status: failed`, preserves `stderrTail`, and exits 1.
+  Check `agentMode` and `toolPermission` as log-derived diagnostics: the relay does not request Auto,
+  and `strict` makes every tool ask regardless of agent mode.
   Allow-rule matching and location vary by `agy` version and platform — a bare `command(<name>)` rule
   was insufficient on Windows/agy 1.2.5 but did work on macOS/agy 1.2.0 — so measure before assuming;
   see [Permission engine traps](#permission-engine-traps) below before re-dispatching or asking to use
@@ -141,6 +151,9 @@ agy --new-project --add-dir <repo> --print-timeout 30m --print=<brief>
 agy --continue --print-timeout 30m --print=<delta brief>
 agy --conversation <id> --print-timeout 30m --print=<delta brief>
 ```
+
+The relay does not pass `--settings` or request Auto on any run. Antigravity uses its configured agent
+mode; the mode recorded in `result.json` is diagnostic, not an enforcement guarantee.
 
 `agy --print` requires the prompt as a flag argument, so keep briefs focused. The relay still accepts
 stdin or `--brief <file>` for your convenience; it reads the text first, then passes it to `agy` as

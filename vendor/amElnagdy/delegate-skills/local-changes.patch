@@ -6,7 +6,7 @@ index dfdc3da..42a5360 100644
 -[Open claims](../../issues?q=is%3Aissue+label%3Aimplementer) · [Open pull requests](../../pulls)
 +Open claims: https://github.com/amElnagdy/delegate-skills/issues | Open pull requests: https://github.com/amElnagdy/delegate-skills/pulls <!-- LOCAL CHANGE: absolute upstream links instead of relative ../../ paths, which resolve into the parent repo. -->
 diff --git a/README.md b/README.md
-index 3eb5fca..8e8f109 100644
+index f71e1bf..13884d5 100644
 --- a/README.md
 +++ b/README.md
 @@ -11 +11 @@ Discover the implementer CLIs already installed on your machine, organize them i
@@ -15,10 +15,13 @@ index 3eb5fca..8e8f109 100644
 @@ -39 +39 @@ flowchart LR
 -  R --> L["You land the commit"]
 +  R --> L["Commit if authorized; otherwise preserve the diff"]
-@@ -130 +130 @@ Each skill name links to its `SKILL.md`, which owns that implementer's prerequis
+@@ -76 +76 @@ Skip setup when you want one implementer or one-off dials. Pick the skill for a
+-| [`agy-delegate`](skills/agy-delegate/SKILL.md) | Google Antigravity (`agy`) | Antigravity's own `permissions`, Auto agent mode requested per run; bypass opt-in | `--read-only` (terminal sandbox and Git tripwire; Edit can still write) | `--resume-last`, `--conversation <id>` |
++| [`agy-delegate`](skills/agy-delegate/SKILL.md) | Google Antigravity (`agy`) | Inherits configured agent mode; bypass opt-in | `--read-only` (terminal sandbox + Git change detection; not enforced) | `--resume-last`, `--conversation <id>` <!-- LOCAL CHANGE --> |
+@@ -138 +138 @@ Each skill name links to its `SKILL.md`, which owns that implementer's prerequis
 -caveats. Building one for another CLI? [Claim it first](../../issues?q=is%3Aissue+label%3Aimplementer),
 +caveats. Building one for another CLI? [Claim it first](https://github.com/amElnagdy/delegate-skills/issues), <!-- LOCAL CHANGE: absolute upstream issues link instead of the relative ../../issues path, which resolves into the parent repo. -->
-@@ -170 +170,7 @@ review-first loop:
+@@ -178 +178,7 @@ review-first loop:
 -5. **Land** it — *you* commit, because committing belongs to the reviewer.
 +5. **Finish** — if the gates pass and the diff holds, commit only under existing applicable
 +   authority; otherwise preserve verified work uncommitted.
@@ -27,23 +30,43 @@ index 3eb5fca..8e8f109 100644
 +Reuse applicable standing authority without asking again. Continue ordinary scoped corrections,
 +including removing verified task-created files when needed, and preserve user and pre-existing
 +work and partial evidence. A safe scoped stash that preserves recoverability is not abandonment.
-@@ -184 +190 @@ You feel it when a bounded task — a migration, a mechanical refactor, a remova
+@@ -192 +198 @@ You feel it when a bounded task — a migration, a mechanical refactor, a remova
 -a clean diff with a structured report, and you land it after re-running the gates yourself instead of
 +a clean diff with a structured report, and you verify it instead of
-@@ -193 +199 @@ Four invariants hold for every `*-delegate` skill. They are also the bar for a n
+@@ -201 +207 @@ Four invariants hold for every `*-delegate` skill. They are also the bar for a n
 -- **The relay never commits.** Committing belongs to the reviewer, always.
 +- **The relay never commits, and the implementer must not commit.** Only the orchestrator may make an authorized commit.
-@@ -201 +207 @@ This is a loop, not a forwarder: a forwarder hands over one task and returns the
+@@ -209 +215 @@ This is a loop, not a forwarder: a forwarder hands over one task and returns the
 -dispatch, poll, review, and land, across one task or a queue. It stays complementary to a vendor's own
 +dispatch, poll, and review across one task or a queue; landing is conditional. It stays complementary to a vendor's own
-@@ -203 +209 @@ plugin or subagents — those coordinate inside one agent; this keeps the contra
+@@ -211 +217 @@ plugin or subagents — those coordinate inside one agent; this keeps the contra
 -orchestrators, with the commit on the reviewer.
 +orchestrators, with any authorized commit on the orchestrator.
-@@ -231 +237 @@ This package is intentionally inspectable:
+@@ -239 +245 @@ This package is intentionally inspectable:
 -- None of the relays ever commit — committing is always the orchestrator's job, after review.
 +- None of the relays ever commit — only the orchestrator may commit, after review and when authorized.
+@@ -270,10 +276,9 @@ Per skill — platform, CLI version, and what the run exercised:
+-  Windows against the compiled fake. macOS, `agy` 1.5.10: with `"agentMode": ""` (Default) saved in
+-  `settings.json`, the previous launch failed 2 of 2 write runs on an auto-denied `write_file` or
+-  `command`, and the launch with `--settings '{"agentMode":"auto"}'` landed the edits in 3 of 3 (edit
+-  only, shell exploration first, and an edit plus a shell command), with `result.json` reporting
+-  `agentMode` `auto`. With nothing saved, a further 3 write runs and a `--resume-last` delta run also
+-  landed under `auto`. `--mode auto` was measured falling back to the default mode, and `--mode
+-  accept-edits` landed nothing when the brief started with a shell command. macOS, `agy` 1.5.11, nothing
+-  saved: one write run (a shell `ls`, then a new file) landed with `agentMode` `auto`, and a
+-  `--read-only` run completed with no touched files. The `--settings` launch is not smoke-tested on
+-  Windows.
++  Windows against the compiled fake. macOS, `agy` 1.5.10/1.5.11: direct CLI experiments found that an
++  explicit `--settings '{"agentMode":"auto"}'` could override a saved Default for a session, while
++  headless writes with Default were auto-denied; this relay intentionally does not send that setting
++  and instead inherits configuration. Without a saved mode, runs logged `agentMode: auto`; a saved
++  `toolPermission: strict` still requires tool approval. `--mode auto` was measured falling back to
++  the default mode, and `--mode accept-edits` denied an initial shell command. `--read-only` passes
++  only `--sandbox`; its Git tripwire detects covered changes but does not enforce read-only access.
++  These mode fields are log-derived diagnostics, not an access-control guarantee. The explicit
++  `--settings` experiment is not smoke-tested on Windows. <!-- LOCAL CHANGE -->
 diff --git a/skills/agy-delegate/SKILL.md b/skills/agy-delegate/SKILL.md
-index 3176c9b..e3784f6 100644
+index 3427d33..e2511a3 100644
 --- a/skills/agy-delegate/SKILL.md
 +++ b/skills/agy-delegate/SKILL.md
 @@ -5 +5 @@ description: >-
@@ -55,10 +78,23 @@ index 3176c9b..e3784f6 100644
 -conversation; you verify and commit.
 +**implementer** - the Google Antigravity CLI (`agy`) - then review what it produced. You write the brief and own the judgment; Antigravity does the typing in its own
 +conversation; you verify the result.
-@@ -60 +59 @@ change, what to leave untouched, the project's **actual** gate commands, and a r
+@@ -26,0 +26 @@ Code; treat other orchestrators as designed-for, not yet proven.
++<!-- LOCAL CHANGE: Antigravity's read-only request is not enforced by the terminal sandbox. -->
+@@ -33 +33 @@ Code; treat other orchestrators as designed-for, not yet proven.
+-  `--read-only` dispatch covers review without edits, but a plain review may not need delegation at all).
++  `--read-only` dispatch requests review and reports observed changes, but does not enforce no edits).
+@@ -60 +60 @@ change, what to leave untouched, the project's **actual** gate commands, and a r
 -Antigravity it will **not** commit (you will). Keep one task per brief. Full guidance and a template:
 +Antigravity it will **not** commit. Keep one task per brief. Full guidance and a template:
-@@ -111,5 +110,2 @@ Full checklist: [references/review-and-land.md](references/review-and-land.md).
+@@ -73 +73 @@ node "<skill-dir>/scripts/relay.mjs" --brief brief.txt --cd /path/to/repo
+-# review (terminal sandbox and Git tripwire):       add --read-only
++# request review; Git tripwire detects observed changes: add --read-only
+@@ -80,2 +80,2 @@ The helper starts a fresh Antigravity project by default and passes `--add-dir <
+-path, absolute) so `agy` has an explicit workspace. A write run asks for agy's Auto agent mode for that
+-session only (`--settings '{"agentMode":"auto"}'`); it does **not** pass `--dangerously-skip-permissions` by default.
++path, absolute) so `agy` has an explicit workspace. It inherits agy's configured agent mode and does
++not request Auto or pass `--dangerously-skip-permissions` by default.
+@@ -112,5 +112,2 @@ Full checklist: [references/review-and-land.md](references/review-and-land.md).
 -The implementer edits the working tree; **the orchestrator commits.** Only after the gates pass and the
 -diff holds:
 -
@@ -66,7 +102,47 @@ index 3176c9b..e3784f6 100644
 -- If it needs changes, send a delta brief with `--resume-last` and review again.
 +The orchestrator may commit only under existing applicable authority
 +and after the gates pass and the diff holds; otherwise preserve verified work uncommitted. If it needs changes, send a delta brief with `--resume-last` and review again.
-@@ -152,2 +148,4 @@ the bypass flag without explicit human approval.
+@@ -117,0 +115 @@ diff holds:
++<!-- LOCAL CHANGE: inherit configured mode; read-only is detection-only, not enforcement. -->
+@@ -120,19 +118,18 @@ diff holds:
+-Antigravity owns its own permission policy. The relay does not bypass it by default. A headless write
+-run can only edit in agy's **Auto** agent mode: in the default mode every edit and shell command needs a
+-prompt, which `--print` soft-denies, ending the turn with no edits. agy picks Auto only when no
+-`agentMode` is saved, so a Default chosen in `/config` would silently block edits; the relay therefore
+-requests Auto per session with `--settings '{"agentMode":"auto"}'` (merged, never saved). agy's own
+-`--mode auto` is not used (print mode checks it before sign-in and falls back to the default mode), nor
+-`--mode accept-edits` (it soft-denies the first shell command, even `ls`). Auto availability stays agy's
+-call (rollout, account type, platform), and `toolPermission: strict` still makes every tool ask; a
+-denial then reports `agentMode` / `toolPermission` in `result.json` naming the cause. Use
+-`--dangerously-skip-permissions` only when the human explicitly accepts that Antigravity may
+-auto-approve tool permission requests. `--read-only` composes `--sandbox` with
+-`--dangerously-skip-permissions`. The terminal sandbox applies to shell commands. Antigravity's Edit tool can
+-modify the working tree, and the relay checks for Git-visible changes after the run.
+-Use a disposable working tree when changes must be contained. As a user-facing flag it stays mutually exclusive with
+-`--dangerously-skip-permissions`, which alone (without the sandbox) is full access. Use
+-`--sandbox` on its own when you want the terminal sandbox enabled for a write run.
+-If headless `--print` auto-denies a write, the relay reports `status: "failed"` and exits non-zero.
+-The relay fingerprints the working tree before and after a `--read-only` run to report
+-`readOnlyViolation` in `result.json`. Settings allow-rules do apply to headless `--print` runs, but
++Antigravity owns its own permission policy. The relay inherits the configured agent mode; it does not
++set `agentMode` or request Auto. In headless `--print`, tools that need an unavailable permission
++prompt may be auto-denied, so a write run can fail without edits. The relay records the
++`agentMode` and `toolPermission` values agy logs, when present; these are diagnostics, not evidence
++that the requested access was enforced. Use `--dangerously-skip-permissions` only when the human
++explicitly accepts that Antigravity may auto-approve tool permission requests.
++
++`--read-only` passes `--sandbox` only. The sandbox covers terminal commands, not Antigravity's Edit
++tool, and a saved Auto mode or permission rule may still allow edits. The relay's Git fingerprint
++tripwire detects covered working-tree changes after dispatch; it does not prevent them. A
++`readOnlyViolation` of `false` means no change was observed within that coverage, not that writes were
++blocked. Changes in extra `--add-dir` workspaces are not reported. Use a disposable working tree when
++changes must be contained, and inspect it after every run.
++
++`--read-only` remains mutually exclusive with `--dangerously-skip-permissions`, which alone (without
++the sandbox) is full access. Use `--sandbox` on its own when you want the terminal sandbox enabled
++for a write run. If headless `--print` auto-denies a write, the relay reports `status: "failed"` and
++exits non-zero. Settings allow-rules do apply to headless `--print` runs, but
+@@ -161,2 +158,4 @@ the bypass flag without explicit human approval.
 -Delegation is something the human opts into. Once they have ("run this queue", "proceed"), committing
 -verified, gate-passing work is the agreed contract. Two limits on that mandate: **surface, don't
 +**LOCAL CHANGE:** Delegation alone authorizes neither commits nor destructive abandonment.
@@ -74,21 +150,80 @@ index 3176c9b..e3784f6 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that mandate: **surface, don't
 diff --git a/skills/agy-delegate/references/dispatch-and-poll.md b/skills/agy-delegate/references/dispatch-and-poll.md
-index 53ad2d3..f734fde 100644
+index 15d745e..5b3277e 100644
 --- a/skills/agy-delegate/references/dispatch-and-poll.md
 +++ b/skills/agy-delegate/references/dispatch-and-poll.md
-@@ -44,2 +44,2 @@ Options:
+@@ -26,0 +27 @@ node "<skill-dir>/scripts/relay.mjs" --brief brief.txt --cd /path/to/repo
++<!-- LOCAL CHANGE: read-only requests do not enforce no edits. -->
+@@ -41 +42 @@ Options:
+-| `--read-only` | Request headless review with `--sandbox --dangerously-skip-permissions`. The terminal sandbox covers shell commands. Direct file tools can modify the working tree. Inspect `readOnlyViolation` after dispatch. |
++| `--read-only` | Request review with `--sandbox` only; the relay does not pass `--dangerously-skip-permissions`. The terminal sandbox does not constrain Antigravity's Edit tool. `readOnlyViolation` detects covered Git-visible changes after dispatch; it is not enforcement. |
+@@ -44,2 +45,2 @@ Options:
 -| `--timeout <dur>` | Relay-side watchdog (e.g. `30m`); overrides the default of `--print-timeout` plus a 60s grace. On expiry the agy process tree is killed and `result.json` gets `status: "timeout"`. Set it explicitly when agy may hang past its own print timeout. Malformed, zero, and out-of-range durations are rejected; the maximum is `596h31m23s`. |
 -| `--stall-timeout <dur>` | Opt-in stall watchdog (e.g. `5m`; off by default). If `agy.log` gains no new `streamGenerateContent` line for this long, the agy process tree is killed and `result.json` gets `status: "stalled"`. The clock starts at launch and restarts on every generation call, so it catches a run that lost its stream and only re-runs auth and model-discovery handshakes while the log keeps growing. Set it above the longest tool step you expect: a long test run makes no generation calls. It keys on agy's log format, which agy does not document as stable. Validated like `--timeout`. |
 +| `--timeout <dur>` | Relay-side watchdog (e.g. `30m`); overrides the default of `--print-timeout` plus a 60s grace. On expiry the relay attempts to stop the agy process tree and `result.json` gets `status: "timeout"`. Set it explicitly when agy may hang past its own print timeout. Malformed, zero, and out-of-range durations are rejected; the maximum is `596h31m23s`. |
 +| `--stall-timeout <dur>` | Opt-in stall watchdog (e.g. `5m`; off by default). If `agy.log` gains no new `streamGenerateContent` line for this long, the relay attempts to stop the agy process tree and `result.json` gets `status: "stalled"`. The clock starts at launch and restarts on every generation call, so it catches a run that lost its stream and only re-runs auth and model-discovery handshakes while the log keeps growing. Set it above the longest tool step you expect: a long test run makes no generation calls. It keys on agy's log format, which agy does not document as stable. Validated like `--timeout`. |
-@@ -53,0 +54,3 @@ touched-files report shows only Antigravity's edits and nothing of the helper's
+@@ -51,0 +53 @@ touched-files report shows only Antigravity's edits and nothing of the helper's
++<!-- LOCAL CHANGE: distinguish requested/logged modes from enforcement. -->
+@@ -53,0 +56,3 @@ touched-files report shows only Antigravity's edits and nothing of the helper's
 +Before any write retry, confirm from process or session evidence that the prior implementer
 +stopped or never started. <!-- LOCAL CHANGE -->
 +
-@@ -151,2 +154,4 @@ caps a single argument), so have `agy` read large context from the workspace ins
+@@ -64,3 +69,2 @@ touched-files report shows only Antigravity's edits and nothing of the helper's
+-  `toolPermission` setting agy logged for the run; `null` when the log lacks them. A write run that
+-  shows `agentMode: "default"` could not edit headlessly - see
+-  [Agent mode for write runs](#agent-mode-for-write-runs)
++  `toolPermission` setting agy logged for the run; `null` when the log lacks them. These are
++  diagnostic observations, not proof that access was enforced.
+@@ -70 +74,4 @@ touched-files report shows only Antigravity's edits and nothing of the helper's
+-- `readOnlyViolation` - `true` when fingerprints prove a working-tree change, `false` when coverage is complete and proves none, and `null` when fingerprinting was incomplete or the run was not `--read-only`
++- `readOnlyViolation` - `true` when fingerprints detect a covered working-tree change, `false` when
++  coverage detects none, and `null` when fingerprinting was incomplete or the run was not
++  `--read-only`. This tripwire detects changes; it does not block them, and extra `--add-dir`
++  workspaces are outside its coverage.
+@@ -127,2 +134,2 @@ process has exited and `result.json` is written.
+-  Check `agentMode` and `toolPermission` first: `default` means Auto mode did not engage, and
+-  `strict` makes every tool ask even in Auto ([Agent mode for write runs](#agent-mode-for-write-runs)).
++  Check `agentMode` and `toolPermission` as log-derived diagnostics: the relay does not request Auto,
++  and `strict` makes every tool ask regardless of agent mode.
+@@ -143,3 +150,3 @@ Under the hood the helper runs roughly:
+-agy --new-project --add-dir <repo> --settings '{"agentMode":"auto"}' --print-timeout 30m --print=<brief>
+-agy --continue --settings '{"agentMode":"auto"}' --print-timeout 30m --print=<delta brief>
+-agy --conversation <id> --settings '{"agentMode":"auto"}' --print-timeout 30m --print=<delta brief>
++agy --new-project --add-dir <repo> --print-timeout 30m --print=<brief>
++agy --continue --print-timeout 30m --print=<delta brief>
++agy --conversation <id> --print-timeout 30m --print=<delta brief>
+@@ -148 +155,2 @@ agy --conversation <id> --settings '{"agentMode":"auto"}' --print-timeout 30m --
+-`--read-only` and `--dangerously-skip-permissions` runs pass no `--settings`.
++The relay does not pass `--settings` or request Auto on any run. Antigravity uses its configured agent
++mode; the mode recorded in `result.json` is diagnostic, not an enforcement guarantee.
+@@ -159,26 +167,4 @@ caps a single argument), so have `agy` read large context from the workspace ins
 -The helper never commits - by design, not omission. The robust contract is: Antigravity edits the
 -working tree, the orchestrator reviews and commits. See [review-and-land.md](review-and-land.md).
+-
+-## Agent mode for write runs
+-
+-A headless write run only edits when `agy` runs it in its **Auto** agent mode, which approves edits
+-inside the workspace and runs commands in the terminal sandbox. In the **default** mode every file
+-edit and every shell command needs a prompt; `--print` cannot prompt, so `agy` soft-denies the first
+-one and the turn ends with no output and no edits (`write_file` or `command` in the denial).
+-
+-`agy` starts a headless run in Auto only when no `agentMode` is saved in its settings, so choosing
+-Default for `Agent Mode` in `/config` silently stops every later headless run from editing. The relay
+-therefore asks for Auto on each write run with `--settings '{"agentMode":"auto"}'`, which `agy`
+-merges for that session only and never saves. Two launch alternatives were measured and rejected
+-(agy 1.5.10, macOS):
+-
+-- `--mode auto`: print mode checks it before sign-in, logs `--mode auto is unavailable (rollout flag
+-  off)`, and continues in the default mode.
+-- `--mode accept-edits`: edits are approved, but the first shell command is soft-denied, even
+-  `ls -la`, which ends the turn. A brief that has the agent explore or run gates first lands nothing.
+-
+-What the relay cannot override: Auto availability is `agy`'s call (its own rollout, your account
+-type, and platform; `agy` documents Windows support as limited to Windows 11 24H2 and later for
+-personal accounts), and a `toolPermission` of `strict` makes every tool ask, even reads, in any mode.
+-Either way the run reports `status: failed` with `agentMode` / `toolPermission` naming the cause.
+-Then use allow-rules (below) or, with the human's explicit approval, `--dangerously-skip-permissions`.
 +The helper never commits - by design, not omission. Antigravity edits without committing. The
 +orchestrator reviews and commits only if already authorized and applicable gates are satisfied.
 +<!-- LOCAL CHANGE -->
@@ -205,6 +340,63 @@ index 5d3a616..8ee7a55 100644
 @@ -129 +129 @@ Send this with `relay.mjs` (see [dispatch-and-poll.md](dispatch-and-poll.md)); r
 -commit it yourself (see [review-and-land.md](review-and-land.md)).
 +commit only if authorized (see [review-and-land.md](review-and-land.md)).
+diff --git a/skills/agy-delegate/scripts/relay.mjs b/skills/agy-delegate/scripts/relay.mjs
+index 066a987..b8a6b41 100644
+--- a/skills/agy-delegate/scripts/relay.mjs
++++ b/skills/agy-delegate/scripts/relay.mjs
+@@ -29,9 +29,4 @@
+- * A write run asks agy for its Auto mode with `--settings '{"agentMode":"auto"}'`
+- * (this session only, never saved). Auto approves edits inside the workspace and
+- * runs commands in the terminal sandbox. In agy's default mode every edit and
+- * command needs a prompt, which headless --print auto-denies, ending the turn with
+- * no edits. agy's own `--mode auto` is not used: print mode checks it before
+- * sign-in and falls back to the default mode. Auto availability is still agy's
+- * call (rollout, account type, platform), and a `toolPermission` of `strict`
+- * still makes every tool ask; result.json records the `agentMode` and
+- * `toolPermission` agy logged so a denial can be traced to its cause.
++ * LOCAL CHANGE: A write run inherits agy's configured agent mode; this relay does not set
++ * `agentMode` or request Auto. Headless --print may auto-deny tools that need a
++ * permission prompt. result.json records the `agentMode` and `toolPermission`
++ * agy logged as diagnostics, not as proof that access was enforced.
+@@ -39,4 +34,4 @@
+- * `--read-only` passes `--sandbox --dangerously-skip-permissions` for headless
+- * review. The sandbox covers terminal commands. Antigravity's Edit tool can
+- * still modify workspace files. The Git tripwire reports observed changes
+- * after dispatch. Use a disposable working tree when edits must be contained.
++ * `--read-only` passes `--sandbox` only. The terminal sandbox does not constrain
++ * Antigravity's Edit tool; the Git tripwire reports observed changes after
++ * dispatch but does not prevent them. Use a disposable working tree when edits
++ * must be contained.
+@@ -59,2 +54,2 @@
+- *   --read-only             Review under the terminal sandbox with tool approval enabled.
+- *                           Direct file tools can write. See readOnlyViolation after the run.
++ *   --read-only             Request review with the terminal sandbox; no permission bypass.
++ *                           Direct file tools may still write. See readOnlyViolation after the run.
+@@ -475,2 +470,3 @@ function buildArgv(opts, brief, run) {
+-    // Auto-approval lets headless terminal tools run under the sandbox.
+-    argv.push("--sandbox", "--dangerously-skip-permissions");
++    // LOCAL CHANGE: the terminal sandbox is not read-only enforcement for Antigravity's Edit tool.
++    // Do not grant the permission bypass; the Git tripwire only detects observed changes.
++    argv.push("--sandbox");
+@@ -479,14 +475 @@ function buildArgv(opts, brief, run) {
+-    if (opts.dangerouslySkipPermissions) {
+-      argv.push("--dangerously-skip-permissions");
+-    } else {
+-      // A write run needs agy's Auto mode: in the default mode every file edit and
+-      // every shell command needs a prompt, which headless --print soft-denies and
+-      // the turn ends with nothing done. agy only starts headless runs in Auto when
+-      // no `agentMode` is saved, so a Default picked in /config silently disables
+-      // edits. Ask for Auto per session instead. Not `--mode auto`: print mode
+-      // checks that flag before sign-in, logs "rollout flag off", and continues in
+-      // the default mode. Not `--mode accept-edits`: it soft-denies the first shell
+-      // command (even `ls`), ending the turn. `--settings` is merged for this
+-      // session only and never saved; a `toolPermission` of `strict` still wins.
+-      argv.push("--settings", JSON.stringify({ agentMode: "auto" }));
+-    }
++    if (opts.dangerouslySkipPermissions) argv.push("--dangerously-skip-permissions");
+@@ -547 +530 @@ function permissionDeniedError(tool, ids) {
+-    cause = " agy ran with toolPermission \"strict\", which makes every tool ask even in Auto mode.";
++    cause = " agy ran with toolPermission \"strict\", which makes every tool ask regardless of agent mode.";
 diff --git a/skills/aider-delegate/SKILL.md b/skills/aider-delegate/SKILL.md
 index c5abcfb..fdbf037 100644
 --- a/skills/aider-delegate/SKILL.md
@@ -231,7 +423,7 @@ index c5abcfb..fdbf037 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't absorb**
 diff --git a/skills/aider-delegate/references/dispatch-and-poll.md b/skills/aider-delegate/references/dispatch-and-poll.md
-index c4f0da6..455ff83 100644
+index 4667b87..e8265e6 100644
 --- a/skills/aider-delegate/references/dispatch-and-poll.md
 +++ b/skills/aider-delegate/references/dispatch-and-poll.md
 @@ -123,0 +124,3 @@ Completion means the process exited and `result.json` exists. Trust that over an
@@ -358,7 +550,7 @@ index 78ebe22..7eb0091 100644
 +provides a cross-orchestrator contract — self-contained brief → dispatch → artifacts → review → authorized landing
 +— and keeps any commit with the orchestrator.
 diff --git a/skills/claude-delegate/references/dispatch-and-poll.md b/skills/claude-delegate/references/dispatch-and-poll.md
-index 425eb26..0490184 100644
+index 45a2b89..f516dfd 100644
 --- a/skills/claude-delegate/references/dispatch-and-poll.md
 +++ b/skills/claude-delegate/references/dispatch-and-poll.md
 @@ -195,0 +196,3 @@ different: it exits 127 **with** `status: "claude_unavailable"`.
@@ -484,7 +676,7 @@ index ba0cd5c..4693430 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. **Do not accept conclusions from the self-report**; verify everything on disk. For anything touching credentials, production data, or irreversible operations, stop and ask the human first instead of encoding it in a brief.
 diff --git a/skills/cline-delegate/references/dispatch-and-poll.md b/skills/cline-delegate/references/dispatch-and-poll.md
-index 1a3d405..3184023 100644
+index 5582393..4ff5346 100644
 --- a/skills/cline-delegate/references/dispatch-and-poll.md
 +++ b/skills/cline-delegate/references/dispatch-and-poll.md
 @@ -84,0 +85,3 @@ A pre-run usage error exits 2 and writes no result. A missing `cline` exits 127
@@ -633,7 +825,7 @@ index e5e566a..2cd0957 100644
 +  implement across one task or a queue, and *you* review each result and land it only when authorized. That loop — brief →
 +  dispatch → poll → review → authorized landing, with the orchestrator owning any commit — is what the plugin
 diff --git a/skills/codex-delegate/references/dispatch-and-poll.md b/skills/codex-delegate/references/dispatch-and-poll.md
-index 935d48a..8578ecc 100644
+index 3adc454..dc670d2 100644
 --- a/skills/codex-delegate/references/dispatch-and-poll.md
 +++ b/skills/codex-delegate/references/dispatch-and-poll.md
 @@ -167,0 +168,3 @@ process has exited and `result.json` is written — not when a status line says
@@ -801,7 +993,7 @@ index b908b70..d287d3b 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/commandcode-delegate/references/dispatch-and-poll.md b/skills/commandcode-delegate/references/dispatch-and-poll.md
-index 141e48a..a803b3c 100644
+index 0f59ee3..c3bdeea 100644
 --- a/skills/commandcode-delegate/references/dispatch-and-poll.md
 +++ b/skills/commandcode-delegate/references/dispatch-and-poll.md
 @@ -169,0 +170,3 @@ process has exited and `result.json` is written — not when a status line says
@@ -956,7 +1148,7 @@ index 821f59c..753b055 100644
 -commit it yourself (see [review-and-land.md](review-and-land.md)).
 +commit only if authorized (see [review-and-land.md](review-and-land.md)).
 diff --git a/skills/copilot-delegate/SKILL.md b/skills/copilot-delegate/SKILL.md
-index 5a3cecd..e9d6ce1 100644
+index ff68f89..393dd75 100644
 --- a/skills/copilot-delegate/SKILL.md
 +++ b/skills/copilot-delegate/SKILL.md
 @@ -5 +5 @@ description: >-
@@ -968,13 +1160,13 @@ index 5a3cecd..e9d6ce1 100644
 -and commit.
 +GitHub Copilot CLI — then review what it produced. You write the brief and own
 +the judgment; the implementer makes changes in its own session in a clean working tree; you verify the result.
-@@ -104,4 +103 @@ See [references/review-and-land.md](references/review-and-land.md).
+@@ -105,4 +104 @@ See [references/review-and-land.md](references/review-and-land.md).
 -If the work is good, commit it. The relay never commits — the diff and `result.json` are the
 -record; run `git status` and `git diff` first to confirm exactly what changed. If the group has a
 -PR flow, make the commit and push a branch; let human review happen. If the diff is wrong or
 -incomplete, re-dispatch a corrected brief in a fresh run and review again.
 +If the work is good, commit it only under existing applicable authority; otherwise leave it intact and uncommitted. The relay never commits — the diff and `result.json` are the record; run `git status` and `git diff` first to confirm exactly what changed. Push only when separately authorized. If the diff is wrong or incomplete, preserve it and report or rework within the approved scope; destructive abandonment requires applicable authority.
-@@ -126,4 +122,4 @@ via the `/sandbox` command and settings, disabled by default). This relay does n
+@@ -127,4 +123,4 @@ via the `/sandbox` command and settings, disabled by default). This relay does n
 -Delegation is something the human opts into. Once briefed, copilot works as a tool you approved use
 -of. The boundary is: **do not accept conclusions from the self-report**; verify everything on
 -disk. For anything touching credentials, production data, or irreversible operations, stop and ask
@@ -984,14 +1176,14 @@ index 5a3cecd..e9d6ce1 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. **Do not accept conclusions from the self-report**; verify everything on disk. For anything touching credentials, production data, or irreversible operations, stop and ask the human first instead of encoding it in a brief.
 diff --git a/skills/copilot-delegate/references/dispatch-and-poll.md b/skills/copilot-delegate/references/dispatch-and-poll.md
-index 9de9a2e..99282f1 100644
+index 912151e..f9e6429 100644
 --- a/skills/copilot-delegate/references/dispatch-and-poll.md
 +++ b/skills/copilot-delegate/references/dispatch-and-poll.md
-@@ -84,0 +85,3 @@ A pre-run usage error exits 2 and writes no result. A missing `copilot` exits 12
+@@ -86,0 +87,3 @@ A pre-run usage error exits 2 and writes no result. A missing `copilot` exits 12
 +Before any write retry, confirm from process or session evidence that the prior implementer
 +stopped or never started. <!-- LOCAL CHANGE -->
 +
-@@ -142,2 +145,3 @@ skips, `assistant.message` events whose `data.content` becomes `finalMessage`, a
+@@ -146,2 +149,3 @@ skips, `assistant.message` events whose `data.content` becomes `finalMessage`, a
 -The relay never commits. Copilot edits the working tree; the orchestrator reviews, re-runs the
 -gates, and commits. See [review-and-land.md](review-and-land.md).
 +The relay never commits. Copilot edits without committing; the orchestrator reviews, re-runs
@@ -1118,7 +1310,7 @@ index 055dd0a..ca85bde 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't absorb**
 diff --git a/skills/cursor-delegate/references/dispatch-and-poll.md b/skills/cursor-delegate/references/dispatch-and-poll.md
-index 954a71a..634641a 100644
+index dbde2e9..aeeb498 100644
 --- a/skills/cursor-delegate/references/dispatch-and-poll.md
 +++ b/skills/cursor-delegate/references/dispatch-and-poll.md
 @@ -97,0 +98,3 @@ A pre-run usage error exits 2 and writes no result. A missing `cursor-agent` exi
@@ -1234,6 +1426,13 @@ index 535adfc..3886aba 100644
 @@ -125 +125 @@ to read.
 -Dispatch with [dispatch-and-poll.md](dispatch-and-poll.md), then review and commit with
 +Dispatch with [dispatch-and-poll.md](dispatch-and-poll.md), then review the result. Commit only if authorized; see
+diff --git a/skills/delegate-setup/references/schema.md b/skills/delegate-setup/references/schema.md
+index af2a536..679a406 100644
+--- a/skills/delegate-setup/references/schema.md
++++ b/skills/delegate-setup/references/schema.md
+@@ -138,0 +139,2 @@ MiniMax Code (`mcode`) `model` is `provider/model` or `provider/model#variant`;
++
++For `agy`, `readOnly: true` passes the terminal sandbox but not `--dangerously-skip-permissions`. Antigravity's Edit tool may still change files; the relay's Git tripwire detects covered changes after dispatch and does not enforce read-only access. <!-- LOCAL CHANGE -->
 diff --git a/skills/grok-delegate/SKILL.md b/skills/grok-delegate/SKILL.md
 index b265260..6431237 100644
 --- a/skills/grok-delegate/SKILL.md
@@ -1267,7 +1466,7 @@ index b265260..6431237 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/grok-delegate/references/dispatch-and-poll.md b/skills/grok-delegate/references/dispatch-and-poll.md
-index c7baed3..1915ce4 100644
+index adda18b..2c8a95e 100644
 --- a/skills/grok-delegate/references/dispatch-and-poll.md
 +++ b/skills/grok-delegate/references/dispatch-and-poll.md
 @@ -119,0 +120,3 @@ process has exited and `result.json` is written — not when a status line says
@@ -1425,7 +1624,7 @@ index 83067ac..73cc16e 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't absorb**
 diff --git a/skills/kimi-delegate/references/dispatch-and-poll.md b/skills/kimi-delegate/references/dispatch-and-poll.md
-index dcae47b..be6088b 100644
+index 815f38f..3f4e245 100644
 --- a/skills/kimi-delegate/references/dispatch-and-poll.md
 +++ b/skills/kimi-delegate/references/dispatch-and-poll.md
 @@ -85,0 +86,3 @@ A pre-run usage error exits 2 and writes no result. A missing `kimi` exits 127 a
@@ -1574,7 +1773,7 @@ index 383557d..e97d47a 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/mcode-delegate/references/dispatch-and-poll.md b/skills/mcode-delegate/references/dispatch-and-poll.md
-index 87edead..c076ab0 100644
+index f077f20..1a04293 100644
 --- a/skills/mcode-delegate/references/dispatch-and-poll.md
 +++ b/skills/mcode-delegate/references/dispatch-and-poll.md
 @@ -131,0 +132,3 @@ The helper blocks until MiniMax Code finishes. Back it with whatever your orches
@@ -1759,7 +1958,7 @@ index 5e580e1..11293f3 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/muse-delegate/references/dispatch-and-poll.md b/skills/muse-delegate/references/dispatch-and-poll.md
-index 9611a43..4df5c50 100644
+index 518bfef..04e1f12 100644
 --- a/skills/muse-delegate/references/dispatch-and-poll.md
 +++ b/skills/muse-delegate/references/dispatch-and-poll.md
 @@ -90,0 +91,3 @@ process has exited and `result.json` is written — not when a status line says
@@ -1894,7 +2093,7 @@ index d958198..f33b399 100644
 -commit it yourself (see [review-and-land.md](review-and-land.md)).
 +commit only if authorized (see [review-and-land.md](review-and-land.md)).
 diff --git a/skills/omp-delegate/SKILL.md b/skills/omp-delegate/SKILL.md
-index 6036bf0..85bf1d3 100644
+index 0c96e0f..3f2bb34 100644
 --- a/skills/omp-delegate/SKILL.md
 +++ b/skills/omp-delegate/SKILL.md
 @@ -5 +5 @@ description: >-
@@ -1905,13 +2104,13 @@ index 6036bf0..85bf1d3 100644
 -judgment; the implementer makes changes in its own session; you verify and commit.
 +Pi (`omp`) - then review what it produced. You write the brief and own the
 +judgment; the implementer makes changes in its own session; you verify the result.
-@@ -135,3 +135,2 @@ See [references/review-and-land.md](references/review-and-land.md).
+@@ -139,3 +139,2 @@ See [references/review-and-land.md](references/review-and-land.md).
 -The implementer edits the working tree; **the orchestrator commits.** Commit only after the gates
 -pass and the diff holds. If rework is needed, send a delta brief with `--resume-last` or
 -`--session <id>`, then review again.
 +The orchestrator may commit only under existing applicable authority
 +and after the gates pass and the diff holds; otherwise preserve verified work uncommitted. If rework is needed, send a delta brief with `--resume-last` or `--session <id>`, then review again.
-@@ -155,2 +154,4 @@ would stall until the watchdog. The other controls are:
+@@ -159,2 +158,4 @@ would stall until the watchdog. The other controls are:
 -Delegation is something the human opts into. Once they have ("run this queue", "proceed"),
 -committing verified, gate-passing work is the agreed contract. Two limits remain: **surface, don't
 +**LOCAL CHANGE:** Delegation alone authorizes neither commits nor destructive abandonment.
@@ -1919,7 +2118,7 @@ index 6036bf0..85bf1d3 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't
 diff --git a/skills/omp-delegate/references/dispatch-and-poll.md b/skills/omp-delegate/references/dispatch-and-poll.md
-index 234cc5d..ac5bdfb 100644
+index 9269a94..ea88a2c 100644
 --- a/skills/omp-delegate/references/dispatch-and-poll.md
 +++ b/skills/omp-delegate/references/dispatch-and-poll.md
 @@ -100,0 +101,3 @@ A pre-run usage error exits 2 and writes no result. A missing `omp` exits 127 an
@@ -2036,7 +2235,7 @@ index 9d5d52b..6785382 100644
 -Dispatch with [dispatch-and-poll.md](dispatch-and-poll.md), then review and commit with
 +Dispatch with [dispatch-and-poll.md](dispatch-and-poll.md), then review the result. Commit only if authorized; see
 diff --git a/skills/opencode-delegate/SKILL.md b/skills/opencode-delegate/SKILL.md
-index f7d3023..447079d 100644
+index 27fac26..bacba31 100644
 --- a/skills/opencode-delegate/SKILL.md
 +++ b/skills/opencode-delegate/SKILL.md
 @@ -4,2 +4 @@ description: >-
@@ -2051,7 +2250,7 @@ index f7d3023..447079d 100644
 @@ -72 +71 @@ AGENTS.md/CLAUDE.md/Makefile — do not assume), and a report contract. Tell Ope
 -commit (you will). Keep one task per brief. Full guidance and a template:
 +commit. Keep one task per brief. Full guidance and a template:
-@@ -131,6 +130,3 @@ Full checklist: [references/review-and-land.md](references/review-and-land.md).
+@@ -134,6 +133,3 @@ Full checklist: [references/review-and-land.md](references/review-and-land.md).
 -The implementer edits the working tree; **the orchestrator commits.** Committing should be the act of
 -the party that verified the work. Only after the gates pass and the diff holds:
 -
@@ -2061,19 +2260,19 @@ index f7d3023..447079d 100644
 +The implementer edits the working tree. The orchestrator may commit only under existing applicable authority
 +and after the gates pass and the diff holds; otherwise preserve verified work uncommitted. If it needs changes, send a delta brief with `--resume-last` (don't restate the whole task)
 +and review again.
-@@ -144,2 +140,2 @@ OpenCode's autonomy is governed by the **agent**, not a sandbox enum:
+@@ -147,2 +143,2 @@ OpenCode's autonomy is governed by the **agent**, not a sandbox enum:
 -- **`plan`** (via `--read-only`) — read-only; reviews and diagnoses without touching the tree. The
 -  equivalent of "let it look but not edit."
 +- **`plan`** (via `--read-only`) — requests review/diagnosis without edits. **LOCAL CHANGE:** this selects
 +  an agent, not an enforced sandbox; effective host configuration determines which tools/actions are allowed.
-@@ -152,2 +148,4 @@ in-workspace permissions are set to *allow*, or a headless run can hang waiting
+@@ -155,2 +151,4 @@ in-workspace permissions are set to *allow*, or a headless run can hang waiting
 -**Read-only (`plan`) runs never get `--auto`** — auto-approving would let the plan agent's ask-gated
 -edit/bash permissions through and defeat "read-only," so a review can't be tricked into touching the tree.
 +**Read-only (`plan`) runs never get `--auto`.** **LOCAL CHANGE:** omitting auto-approval does not remove
 +write tools or override existing allows. Inspect effective permissions and report instruction-only isolation as
 +such; no observed writes is not proof of containment. Use an already approved enforced boundary when required,
 +or report the missing prerequisite rather than changing permission settings silently.
-@@ -157,2 +155,4 @@ edit/bash permissions through and defeat "read-only," so a review can't be trick
+@@ -160,2 +158,4 @@ edit/bash permissions through and defeat "read-only," so a review can't be trick
 -Delegation is something the human opts into. Once they have ("run this queue", "proceed"), committing
 -verified, gate-passing work is the agreed contract — that is the whole point. Two limits on that
 +**LOCAL CHANGE:** Delegation alone authorizes neither commits nor destructive abandonment.
@@ -2081,7 +2280,7 @@ index f7d3023..447079d 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/opencode-delegate/references/dispatch-and-poll.md b/skills/opencode-delegate/references/dispatch-and-poll.md
-index 99fed5c..e5ab9f0 100644
+index 918908b..5169a85 100644
 --- a/skills/opencode-delegate/references/dispatch-and-poll.md
 +++ b/skills/opencode-delegate/references/dispatch-and-poll.md
 @@ -37,3 +37,3 @@ Options:
@@ -2091,11 +2290,11 @@ index 99fed5c..e5ab9f0 100644
 +| `--read-only` | **LOCAL CHANGE:** shortcut for `--agent plan`, requesting review/diagnosis without edits; effective host permissions apply, not an enforced sandbox. |
 +| `--variant <name>` | Provider reasoning effort (e.g. `high`, `max`, `minimal`). Version-gated: opencode 2.x replaced the `--variant` flag with the `provider/model#variant` model value, so the relay joins the dials there (`2.0.11`'s `run --help` documents that format and ships no `--variant` flag); on 1.x the relay still passes `--variant`. The relay probes the version before every dispatch. **LOCAL CHANGE:** on 2.x a supplied variant requires an explicit or lane-resolved model even on resume; otherwise omit both to inherit the session model. |
 +| `--no-auto` | The relay passes `opencode`'s `--auto` (auto-approve permissions) **by default** so a headless run doesn't hang on a prompt; `--no-auto` drops it and honors the agent's own permission config instead. A `--read-only`/`plan` run never gets `--auto`; **LOCAL CHANGE:** that does not revoke tool access already permitted by host configuration. |
-@@ -94,0 +95,3 @@ process has exited and `result.json` is written — not when a status line says
+@@ -97,0 +98,3 @@ process has exited and `result.json` is written — not when a status line says
 +Before any write retry, confirm from process or session evidence that the prior implementer
 +stopped or never started. <!-- LOCAL CHANGE -->
 +
-@@ -157,2 +160,4 @@ If you ever want it, raw `opencode run` is fine for one-offs — you just give u
+@@ -165,2 +168,4 @@ If you ever want it, raw `opencode run` is fine for one-offs — you just give u
 -The helper never commits — by design, not omission. The robust contract is: OpenCode edits the working
 -tree, the orchestrator reviews and commits. See [review-and-land.md](review-and-land.md).
 +The helper never commits — by design, not omission. OpenCode edits without committing. The
@@ -2237,7 +2436,7 @@ index d1ae519..bf629ac 100644
 -commit it yourself (see [review-and-land.md](review-and-land.md)).
 +commit only if authorized (see [review-and-land.md](review-and-land.md)).
 diff --git a/skills/opencode-delegate/scripts/relay.mjs b/skills/opencode-delegate/scripts/relay.mjs
-index ae0d30a..0384e95 100644
+index 3af5303..571068c 100644
 --- a/skills/opencode-delegate/scripts/relay.mjs
 +++ b/skills/opencode-delegate/scripts/relay.mjs
 @@ -22 +22,3 @@
@@ -2254,7 +2453,7 @@ index ae0d30a..0384e95 100644
 @@ -43,0 +46,2 @@
 + *                           LOCAL CHANGE: 2.x needs an explicit or lane-resolved --model
 + *                           with a supplied --variant, including resumed runs.
-@@ -424,3 +428,2 @@ function buildArgv(opts, version) {
+@@ -449,3 +453,2 @@ function buildArgv(opts, version) {
 -  // Never on a plan (read-only) run: --auto would approve the plan agent's ask-gated
 -  // edit/bash permissions and let a "read-only" review modify the tree. A plan run
 -  // only reads, so it doesn't need auto-approval anyway.
@@ -2286,7 +2485,7 @@ index 9f2046b..fe21a3f 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't
 diff --git a/skills/pi-delegate/references/dispatch-and-poll.md b/skills/pi-delegate/references/dispatch-and-poll.md
-index f8d8346..6b1bb26 100644
+index 11daf06..1ee3e06 100644
 --- a/skills/pi-delegate/references/dispatch-and-poll.md
 +++ b/skills/pi-delegate/references/dispatch-and-poll.md
 @@ -93,0 +94,3 @@ A pre-run usage error exits 2 and writes no result. A missing `pi` exits 127 and
@@ -2427,7 +2626,7 @@ index ef07ddc..66c457b 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, do not absorb** (report Qoder's design decisions and
 diff --git a/skills/qoder-delegate/references/dispatch-and-poll.md b/skills/qoder-delegate/references/dispatch-and-poll.md
-index d2de0f9..f3202f4 100644
+index ce7c20d..fbaef41 100644
 --- a/skills/qoder-delegate/references/dispatch-and-poll.md
 +++ b/skills/qoder-delegate/references/dispatch-and-poll.md
 @@ -93,0 +94,3 @@ creating artifacts; missing Qoder exits 127 with `qoder_unavailable`.
@@ -2539,7 +2738,7 @@ index f75e50d..b9de881 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't absorb**
 diff --git a/skills/vibe-delegate/references/dispatch-and-poll.md b/skills/vibe-delegate/references/dispatch-and-poll.md
-index 56c1fab..32d7c3f 100644
+index 27b4a83..374a424 100644
 --- a/skills/vibe-delegate/references/dispatch-and-poll.md
 +++ b/skills/vibe-delegate/references/dispatch-and-poll.md
 @@ -98,0 +99,3 @@ A pre-run usage error exits 2 and writes no result. A missing `vibe` exits 127 a
@@ -2667,7 +2866,7 @@ index d5c3d6c..675c99f 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits remain: **surface, don't
 diff --git a/skills/warp-delegate/references/dispatch-and-poll.md b/skills/warp-delegate/references/dispatch-and-poll.md
-index 7989419..57eb5cf 100644
+index 933848a..4c41775 100644
 --- a/skills/warp-delegate/references/dispatch-and-poll.md
 +++ b/skills/warp-delegate/references/dispatch-and-poll.md
 @@ -140,0 +141,3 @@ stdout going quiet — a long tool call looks identical to a finished run.
@@ -2822,7 +3021,7 @@ index ae082be..2b606a2 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits: **surface, don't absorb** (report ZCode's design decisions and
 diff --git a/skills/zcode-delegate/references/dispatch-and-poll.md b/skills/zcode-delegate/references/dispatch-and-poll.md
-index 90fd768..d80a1e8 100644
+index 2c016df..3bef6f2 100644
 --- a/skills/zcode-delegate/references/dispatch-and-poll.md
 +++ b/skills/zcode-delegate/references/dispatch-and-poll.md
 @@ -101,3 +101,6 @@ If the document cannot be parsed at all:
@@ -2908,3 +3107,59 @@ index 92cf6d9..7a8c028 100644
 @@ -76 +79 @@ tells you where to look first, and the DECISIONS section is how you catch defens
 -turns before they reach your commit.
 +turns before you accept the diff.
+diff --git a/test/relay/agy.mjs b/test/relay/agy.mjs
+index d95a2d0..f77412d 100644
+--- a/test/relay/agy.mjs
++++ b/test/relay/agy.mjs
+@@ -68 +68 @@ export async function runAgy(h) {
+-  h.check("agy permission denial: strict toolPermission is named as the cause even in Auto",
++  h.check("agy permission denial: strict toolPermission is named despite logged Auto mode",
+@@ -78,7 +78,6 @@ export async function runAgy(h) {
+-  // A write run must ask for Auto per session: headless agy only starts in Auto when no
+-  // agentMode is saved, and its own `--mode auto` is checked before sign-in and ignored.
+-  for (const [name, extra, wantsAuto] of [
+-    ["write", [], true],
+-    ["write-sandbox", ["--sandbox"], true],
+-    ["bypass", ["--dangerously-skip-permissions"], false],
+-    ["read-only", ["--read-only"], false],
++  // LOCAL CHANGE: the relay inherits agy's configured mode and never silently requests Auto.
++  for (const [name, extra] of [
++    ["write", []],
++    ["write-sandbox", ["--sandbox"]],
++    ["bypass", ["--dangerously-skip-permissions"]],
++    ["read-only", ["--read-only"]],
+@@ -95 +94 @@ export async function runAgy(h) {
+-    h.check(`agy agent mode ${name}: ${wantsAuto ? "requests Auto via --settings" : "passes no agent-mode settings"}`,
++    h.check(`agy agent mode ${name}: inherits configuration without a relay --settings override`,
+@@ -98 +97 @@ export async function runAgy(h) {
+-      (wantsAuto ? h.pair(args, "--settings", JSON.stringify({ agentMode: "auto" })) : !args.includes("--settings")));
++      !args.includes("--settings"));
+@@ -203,5 +202,3 @@ export async function runAgy(h) {
+-    // read-only is the sandbox plus auto-approve inside it, NOT `--mode plan`:
+-    // plan mode auto-denies the first tool needing a permission prompt, which
+-    // headless --print cannot answer, so the run returned nothing at all.
+-    // Assert both flags reach agy and that plan mode is gone.
+-    h.check(`agy read-only ${name}: effort and sandboxed auto-approve reach agy and result metadata`,
++    // The sandbox covers terminal commands only; the Git tripwire observes edits.
++    // Read-only must not grant the permission bypass or override configured mode.
++    h.check(`agy read-only ${name}: sandbox without permission bypass reaches agy and result metadata`,
+@@ -211 +208,2 @@ export async function runAgy(h) {
+-      args.includes("--dangerously-skip-permissions") &&
++      !args.includes("--dangerously-skip-permissions") &&
++      !args.includes("--settings") &&
+@@ -216 +214,2 @@ export async function runAgy(h) {
+-      value.readOnlyViolation === changed);
++      value.readOnlyViolation === changed &&
++      (!changed || existsSync(join(workDir, "user-change.txt"))));
+diff --git a/test/relay/delegate-setup.mjs b/test/relay/delegate-setup.mjs
+index 6ca4e24..2dc7175 100644
+--- a/test/relay/delegate-setup.mjs
++++ b/test/relay/delegate-setup.mjs
+@@ -1070,3 +1070 @@ if (observation === "models") {
+-    // A readOnly lane dial reaches agy as the sandbox plus auto-approve inside
+-    // it, not `--mode plan`: plan mode auto-denies the first tool needing a
+-    // permission prompt, which headless --print cannot answer.
++    // LOCAL CHANGE: a readOnly lane must not bypass Antigravity's permission prompt.
+@@ -1078 +1076 @@ if (observation === "models") {
+-      agyLaneArgs.includes("--dangerously-skip-permissions") &&
++      !agyLaneArgs.includes("--dangerously-skip-permissions") &&

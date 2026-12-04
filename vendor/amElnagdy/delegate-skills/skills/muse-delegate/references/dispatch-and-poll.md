@@ -94,7 +94,7 @@ stopped or never started. <!-- LOCAL CHANGE -->
 - **`status: muse_unavailable` (exit 127):** `muse` isn't on PATH or isn't found. Install Muse Code
   and `muse login`, then re-dispatch.
 - **an `error` mentioning `version preflight` (`failed`, or `timeout` at exit 124):** the bounded
-  `muse --version` probe exited non-zero or hung past its cap (10s, or `--timeout` when shorter),
+  `muse --version` probe exited non-zero or hung past its cap (60s, or `--timeout` when shorter),
   so muse was never dispatched; only the relay's own artifacts may already exist under
   `--out-dir`. Check the install by running `muse --version` yourself.
 - **`status: failed` with `muse exited 0 without a run.terminal.completed event`:** Muse returned

@@ -3,22 +3,24 @@
 | | |
 |---|---|
 | Source | https://github.com/mattpocock/skills (MIT, `LICENSE` copied alongside) |
-| Base commit | `5863806dd4e15c63174bee4e7515a4256792ecfa` (upstream main dated 2026-11-12) |
+| Base commit | `e4d08bbd9e963d9c2ffabefe892a6b2e7f3d1ed1` (upstream main dated 2026-12-04) |
 | Copied | 2026-09-25: only `skills/engineering/code-review/` → `skills/two-axis-review/`, plus `LICENSE` |
-| Local changes | **1**: renamed. Diff in `local-changes.patch` |
+| Local changes | Rename `code-review` to `two-axis-review`. Diff in `local-changes.patch` |
 | Installed subset | `two-axis-review` only |
 
 The other Pocock skills I use (`grill-me`, `grilling`, `grill-with-docs`, `domain-modeling`, `handoff`) are
 unchanged, so they stay pinned in `manifest.md` and are not copied here.
 
-## Local change: renamed `code-review` → `two-axis-review`
+## Local changes
+
+### Rename `code-review` → `two-axis-review`
 Claude Code ships a built-in skill called `code-review`. With both installed under one name, it is unclear
 which one Claude picks (after installing Pocock's, Claude's live skill list showed no second `code-review`).
 The two are not substitutes: Claude's built-in only hunts bugs and only runs in Claude; this one checks the
 diff against the repo's standards **and** against the spec (the LLD), and works in any agent.
 
 Changed (each spot marked `LOCAL CHANGE`):
-- `SKILL.md`: `name: two-axis-review`, plus a comment saying why. The description and body are unchanged.
+- `SKILL.md`: `name: two-axis-review`, plus a comment saying why.
 - `agents/openai.yaml`: display name "Two-Axis Review".
 
 ## Reviewed before copying (2026-09-25)
@@ -39,6 +41,12 @@ The other pinned Pocock skills (`grill-me`, `grilling`, `grill-with-docs`, `doma
 installed from the same commit, `5863806d`, as recorded in `manifest.md` and `GUIDE.md`. Their glossary contract
 (`GLOSSARY.md`, which upstream renamed from `CONTEXT.md`) is described in `manifest.md`.
 
+## Upstream update — 2026-12-04
+
+Synced the vendored review skill from `5863806d` to `e4d08bbd`. Upstream commit `793bb19` adds review of
+uncommitted work. The five other Pocock skills installed from source remain pinned to `5863806d`.
+The local rename remains.
+
 ## Upstream update — 2026-11-18
 
 Synced `49dd158d..5863806d`. In the skills used here, the only changes are one sentence each: `code-review`
@@ -48,6 +56,8 @@ Synced `49dd158d..5863806d`. In the skills used here, the only changes are one s
 
 ## Taking an upstream update
 1. Clone upstream outside this repo and read what changed in `skills/engineering/code-review/` since the base.
-2. Replace `skills/two-axis-review/` with the new upstream folder, then from this folder run
-   `git apply --3way local-changes.patch` (paths are relative to this folder) and re-read the result.
-3. Record the new base commit here and in `manifest.md`.
+2. Copy the fresh `code-review` folder contents into `skills/two-axis-review/`, then apply the local rename patch
+   on a disposable copy:
+   `git -C vendor/mattpocock/skills -c core.autocrlf=true apply --unidiff-zero local-changes.patch`.
+3. Record the new base commit here and in `manifest.md`; keep the five source-installed Pocock skills at their
+   separately recorded pin unless explicitly authorized to update them.

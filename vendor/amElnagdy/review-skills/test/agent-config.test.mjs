@@ -138,6 +138,20 @@ test('review-pr --help mentions stripping agent config from the disposable check
   assert.match(result.stdout, /--check warns/);
 });
 
+test('review-pr symlink entrypoint runs main', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-entrypoint-link-'));
+  const skillLink = path.join(dir, 'debate-review');
+  try {
+    fs.symlinkSync(path.join(ROOT, 'skills/debate-review'), skillLink,
+      process.platform === 'win32' ? 'junction' : 'dir');
+    const result = spawnSync('node', [path.join(skillLink, 'scripts/review-pr.mjs'), '--help'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Usage:/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('review-pr --local strips agent config before dispatch, keeps the user tree, and still diffs those paths', () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-agent-src-'));
   const skills = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-agent-skills-'));

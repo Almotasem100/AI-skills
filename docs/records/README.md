@@ -13,3 +13,4 @@ Records are kept as written. Do not edit them to match later decisions; add a ne
 | [friction-log-review.md](friction-log-review.md) | Per-entry disposition of that friction log |
 | [egm-mechanics-audit.md](egm-mechanics-audit.md) | Overlap/modularity audit behind the plan-review and document-drift improvements |
 | [future-ideas.md](future-ideas.md) | Candidate enhancements and source references; ideas, not planned work |
+| [upstream-skills-reconciliation-2026-12-04.md](upstream-skills-reconciliation-2026-12-04.md) | December 2026 third-party skill refresh: pins, preserved local boundaries and verification outcomes |

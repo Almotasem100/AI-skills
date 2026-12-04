@@ -56,6 +56,47 @@ export async function runAgy(h) {
     denied.value.error?.includes("headless --print") &&
     denied.value.stderrTail?.some((line) => line.includes("auto-denied")));
 
+  const deniedDefault = run("permission-denied-default", "agy-permission-denied-default");
+  h.check("agy permission denial: a log without a mode change leaves the agent mode unknown",
+    deniedDefault.result.status === 1 &&
+    deniedDefault.value.status === "failed" &&
+    deniedDefault.value.agentMode === null &&
+    deniedDefault.value.toolPermission === "request-review" &&
+    !deniedDefault.value.error?.includes("relay requested Auto"));
+
+  const deniedStrict = run("permission-denied-strict", "agy-permission-denied-strict");
+  h.check("agy permission denial: strict toolPermission is named despite logged Auto mode",
+    deniedStrict.result.status === 1 &&
+    deniedStrict.value.status === "failed" &&
+    deniedStrict.value.agentMode === "auto" &&
+    deniedStrict.value.toolPermission === "strict" &&
+    deniedStrict.value.error?.includes("toolPermission \"strict\""));
+
+  h.check("agy permission denial: no agy log leaves the mode fields null",
+    denied.value.agentMode === null && denied.value.toolPermission === null);
+
+  // LOCAL CHANGE: the relay inherits agy's configured mode and never silently requests Auto.
+  for (const [name, extra] of [
+    ["write", []],
+    ["write-sandbox", ["--sandbox"]],
+    ["bypass", ["--dangerously-skip-permissions"]],
+    ["read-only", ["--read-only"]],
+  ]) {
+    const argsFile = join(h.scratch, `args-mode-${name}-agy`);
+    spawnSync(process.execPath, [
+      h.relayPath("agy"),
+      "--brief", h.briefPath,
+      "--cd", h.freshRepo(`work-mode-${name}-agy`),
+      "--out-dir", join(h.scratch, `out-mode-${name}-agy`),
+      ...extra,
+    ], { env: { ...h.baseEnv, SMOKE_MODE: "agy-analysis", SMOKE_ARGS_FILE: argsFile }, encoding: "utf8", timeout: 15_000 });
+    const args = readArgs(argsFile);
+    h.check(`agy agent mode ${name}: inherits configuration without a relay --settings override`,
+      args.length > 0 &&
+      !args.includes("--mode") &&
+      !args.includes("--settings"));
+  }
+
   const silent = run("silent-noop", "agy-silent-noop");
   h.check("agy silent no-op: no final message or edits cannot report completed",
     silent.result.status === 1 &&
@@ -158,20 +199,20 @@ export async function runAgy(h) {
     });
     const value = existsSync(join(workDir, "result.json")) ? h.result(workDir) : {};
     const args = readArgs(argsFile);
-    // read-only is the sandbox plus auto-approve inside it, NOT `--mode plan`:
-    // plan mode auto-denies the first tool needing a permission prompt, which
-    // headless --print cannot answer, so the run returned nothing at all.
-    // Assert both flags reach agy and that plan mode is gone.
-    h.check(`agy read-only ${name}: effort and sandboxed auto-approve reach agy and result metadata`,
+    // The sandbox covers terminal commands only; the Git tripwire observes edits.
+    // Read-only must not grant the permission bypass or override configured mode.
+    h.check(`agy read-only ${name}: sandbox without permission bypass reaches agy and result metadata`,
       result.status === 0 &&
       h.pair(args, "--effort", "high") &&
       args.includes("--sandbox") &&
-      args.includes("--dangerously-skip-permissions") &&
+      !args.includes("--dangerously-skip-permissions") &&
+      !args.includes("--settings") &&
       !args.includes("--mode") &&
       value.effort === "high" &&
       value.readOnly === true);
     h.check(`agy read-only ${name}: relay artifacts are excluded from the verdict (got ${String(value.readOnlyViolation)})`,
-      value.readOnlyViolation === changed);
+      value.readOnlyViolation === changed &&
+      (!changed || existsSync(join(workDir, "user-change.txt"))));
     if (value.readOnlyViolation !== changed) console.error(value.touchedFiles);
   }
 

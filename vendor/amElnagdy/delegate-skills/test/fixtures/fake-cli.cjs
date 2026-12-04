@@ -194,6 +194,20 @@ if (process.env.SMOKE_MODE === "aider-exit-nonzero") {
   console.error("fake aider nonzero exit");
   process.exit(7);
 }
+if (process.env.SMOKE_MODE === "agy-permission-denied-default" || process.env.SMOKE_MODE === "agy-permission-denied-strict") {
+  // agy's own log lines for a run that stayed in the default agent mode, or ran under strict.
+  const logAt = args.indexOf("--log-file");
+  const strict = process.env.SMOKE_MODE === "agy-permission-denied-strict";
+  if (logAt !== -1) fs.writeFileSync(args[logAt + 1], [
+    `I1117 cli_setting_manager.go:98] CLI settings initialized: permissions=&{Allow:[] Deny:[] Ask:[]}, toolPermission=${strict ? "strict" : "request-review"}`,
+    "I1117 printmode.go:208] Print mode: starting (promptLength=42, model=\"\", conversationID=\"\")",
+    ...(strict ? ["I1117 manager.go:1730] SetCycleMode called: auto"] : []),
+    "I1117 tool_confirmation_manager.go:222] Print mode: soft-denying tool confirmation \"Edit\" at step 3",
+    "",
+  ].join("\n"));
+  console.error('jetski: no output produced — a tool required the "write_file" permission that headless mode cannot prompt for, so it was auto-denied.');
+  process.exit(0);
+}
 if (process.env.SMOKE_MODE === "agy-permission-denied") {
   console.error('jetski: no output produced — a tool required the "write_file" permission that headless\nmode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow\nin settings.json (e.g. write_file(<target>)). Alternatively, re-run with\n--dangerously-skip-permissions to auto-approve all tools.');
   process.exit(0);
@@ -565,12 +579,39 @@ if (["omp-success", "omp-error"].includes(process.env.SMOKE_MODE)) {
       console.log(JSON.stringify(resultEvent));
     }
   });
+} else if (["opencode-stall", "opencode-delayed-shutdown", "opencode-steady"].includes(process.env.SMOKE_MODE)) {
+  // opencode stall-watchdog modes: opencode-stall emits one event then goes silent without
+  // exiting (a live hang); opencode-delayed-shutdown does the same but lingers 2.5s after
+  // SIGTERM, keeping the stall poll ticking during a wall-clock kill; opencode-steady keeps
+  // emitting past --stall-timeout, then completes.
+  const sid = "ses_smoke_opencode_stall";
+  const emit = (value) => fs.writeSync(1, `${JSON.stringify(value)}\n`);
+  process.stdin.resume();
+  process.stdin.on("end", () => {
+    emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });
+    const mode = process.env.SMOKE_MODE;
+    if (mode === "opencode-delayed-shutdown") {
+      // Windows delivers no catchable SIGTERM (taskkill /f), so this lingers on POSIX only.
+      process.once("SIGTERM", () => setTimeout(() => process.exit(0), 2500));
+      setInterval(() => {}, 1000);
+    } else if (mode === "opencode-stall") {
+      setInterval(() => {}, 1000);
+    } else {
+      const tick = setInterval(() => emit({ type: "text", sessionID: sid, part: { id: "prt_1", type: "text", text: "working" } }), 200);
+      setTimeout(() => {
+        clearInterval(tick);
+        emit({ type: "text", sessionID: sid, part: { id: "prt_1", type: "text", text: "fake opencode finished" } });
+        process.exit(0);
+      }, 2500);
+    }
+  });
 } else if (process.env.SMOKE_MODE === "opencode-success") {
   let brief = "";
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk) => { brief += chunk; });
   process.stdin.on("end", () => {
-    fs.writeFileSync(process.env.SMOKE_ARGS_FILE, JSON.stringify({ args, brief }));
+    const opencodeEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith("OPENCODE_")));
+    fs.writeFileSync(process.env.SMOKE_ARGS_FILE, JSON.stringify({ args, brief, opencodeEnv, emptyConfig: opencodeEnv.OPENCODE_CONFIG_DIR ? fs.existsSync(opencodeEnv.OPENCODE_CONFIG_DIR) && fs.readdirSync(opencodeEnv.OPENCODE_CONFIG_DIR).length === 0 : false }));
     const sid = "ses_smoke_opencode";
     const emit = (value) => fs.writeSync(1, `${JSON.stringify(value)}\n`);
     emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });

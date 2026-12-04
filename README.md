@@ -56,8 +56,8 @@ Feature-level work (requirements, design, QA) sits at the parent **Feature**. Br
 | `work-closeout` | Explicit reconciliation of completed work into durable records | Mine |
 | `describe-pr` | PR title and description from the diff, approved rationale and real test evidence | Mine |
 | `clean-code-guard`, `test-guard`, `docs-guard` | Second-pass review of code, tests, docs | Tech lead (vendor) |
-| `babysit-pr` | Work through bot/Copilot review comments; asks before pushing or posting | Tech lead (vendor, changed) |
-| `delegate-setup` + `*-delegate`, `debate-review` | Delegate to another CLI; two-model PR review (optional delegation stack) | Tech lead (vendor) |
+| `babysit-pr` | Work through bot/Copilot comments; asks before pushing, replying, creating tracking issues or resolving threads | Tech lead (vendor, changed) |
+| `delegate-setup` + `*-delegate`, `debate-review` | Delegate to another CLI; two-model PR review | Tech lead (vendor) |
 | `two-axis-review` | Review a diff against coding standards and against the spec | Pocock (vendor, renamed) |
 | `grill-me`, `grill-with-docs`, `grilling`, `domain-modeling`, `handoff` | Clarification interviews, glossary/ADRs, transfer briefs | Pocock (pinned) |
 

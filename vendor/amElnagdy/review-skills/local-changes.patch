@@ -1,48 +1,65 @@
 diff --git a/skills/babysit-pr/SKILL.md b/skills/babysit-pr/SKILL.md
-index 26d68b6..841f33d 100644
+index 26d68b6..183085a 100644
 --- a/skills/babysit-pr/SKILL.md
 +++ b/skills/babysit-pr/SKILL.md
-@@ -37,7 +37,8 @@ PR, and it is how a real bug gets lost.
- 
- Publish before you answer. A "fixed" reply is only true once the remote branch carries the fix.
- Never post a confirmed reply, or resolve its thread, while the fix exists only locally. Rejections
+@@ -40 +40,2 @@ Never post a confirmed reply, or resolve its thread, while the fix exists only l
 -need no push. Reply with evidence and resolve immediately.
 +need no push. Reply with evidence and resolve once the user has approved the round's replies (LOCAL CHANGE,
 +see "Fix the blockers, then ask before publishing").
- 
- ## Harvest the round
- 
-@@ -127,9 +128,15 @@ main reviewer held the finding against a refutation, and the italic last line of
- what the challenge was. That is a claim with a known counter-argument, not a weaker claim. Verify it
- the same way, and say in your reply which side the code supports and why.
- 
+@@ -130 +131 @@ the same way, and say in your reply which side the code supports and why.
 -## Fix the blockers, autonomously
 +## Fix the blockers, then ask before publishing
- 
+@@ -132 +133,8 @@ the same way, and say in your reply which side the code supports and why.
 -Don't stop to ask about blockers. Verify, fix, push, keep watching, report what you did.
 +<!-- LOCAL CHANGE (agent-setup, 2026-09-25): upstream says "Don't stop to ask about blockers. Verify, fix,
-+push, keep watching, report what you did." Changed so nothing is pushed or posted without the user's
-+approval. See UPSTREAM.md. -->
-+Don't stop to ask whether to *fix* blockers: verify and fix them locally. But **never push, reply or resolve
-+without the user's approval.** Once the round's fixes are committed locally and the gate passes, show the
-+user in one message: the commits to push, and every reply you intend to post (confirmed, rejected, deferred).
-+Push and post only after they say yes. One approval covers the whole round.
- 
- - Reproduce first where you can. A probe that fails before the fix and passes after is what separates
-   a real fix from a plausible edit. This matters most on findings you initially disagreed with. Those
-@@ -147,11 +154,12 @@ Don't stop to ask about blockers. Verify, fix, push, keep watching, report what
- ## Publish, then reply, then resolve
- 
- Work the round in one pass, not per finding: verify everything, reproduce confirmed blockers where
++push, keep watching, report what you did." Changed so nothing is pushed, posted, issue-created or resolved
++without the user's approval. See UPSTREAM.md. -->
++Don't stop to ask whether to *fix* blockers: verify and fix them locally. But **never push, post a reply,
++create a tracking issue or resolve a thread without the user's approval.** Once the round's fixes are
++committed locally and the gate passes, show the user in one message: the commits to push, every reply
++you intend to post (confirmed, rejected, deferred), and any tracking issue to create with its title and
++description. Push, post, create and resolve only after they say yes. One approval covers the whole round.
+@@ -150,2 +158,2 @@ Work the round in one pass, not per finding: verify everything, reproduce confir
 -practical, fix them all, run the gate, then commit and push once and confirm the remote SHA. Only
 -then close the loops:
 +practical, fix them all, run the gate, commit, get the user's approval (see above), then push once and
 +confirm the remote SHA. Only then close the loops:
- 
- - Confirmed: reply naming the fix commit, then resolve.
+@@ -154,2 +162,3 @@ then close the loops:
 -- Rejected: reply with concrete evidence, then resolve. No push needed; these can close anytime.
+-- Deferred: create the agreed issue, reply with its link, then resolve.
 +- Rejected: reply with concrete evidence, then resolve. No push needed; these can close as soon as the user
 +  approves the reply (LOCAL CHANGE).
- - Deferred: create the agreed issue, reply with its link, then resolve.
- 
- Non-blocker fixes the user approves ride the next consolidated push, never a dedicated push of their
++- Deferred: create the approved issue, reply with its link, then resolve. <!-- LOCAL CHANGE -->
+diff --git a/skills/debate-review/scripts/review-pr.mjs b/skills/debate-review/scripts/review-pr.mjs
+index 2e360d2..310294d 100644
+--- a/skills/debate-review/scripts/review-pr.mjs
++++ b/skills/debate-review/scripts/review-pr.mjs
+@@ -541 +541,2 @@ async function main() {
+-const invokedAsCli = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
++const invokedAsCli = process.argv[1]
++  && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+diff --git a/test/agent-config.test.mjs b/test/agent-config.test.mjs
+index 1f4241e..4262101 100644
+--- a/test/agent-config.test.mjs
++++ b/test/agent-config.test.mjs
+@@ -140,0 +141,14 @@ test('review-pr --help mentions stripping agent config from the disposable check
++test('review-pr symlink entrypoint runs main', () => {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-entrypoint-link-'));
++  const skillLink = path.join(dir, 'debate-review');
++  try {
++    fs.symlinkSync(path.join(ROOT, 'skills/debate-review'), skillLink,
++      process.platform === 'win32' ? 'junction' : 'dir');
++    const result = spawnSync('node', [path.join(skillLink, 'scripts/review-pr.mjs'), '--help'], { encoding: 'utf8' });
++    assert.equal(result.status, 0, result.stderr);
++    assert.match(result.stdout, /Usage:/);
++  } finally {
++    fs.rmSync(dir, { recursive: true, force: true });
++  }
++});
++
+diff --git a/test/review-pr.test.mjs b/test/review-pr.test.mjs
+index 8c231dc..6992ae4 100644
+--- a/test/review-pr.test.mjs
++++ b/test/review-pr.test.mjs
+@@ -634 +633,0 @@ test('makeWorktree: post-checkout hooks in the clone do not run', () => {
+-

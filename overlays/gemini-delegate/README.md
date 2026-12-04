@@ -9,13 +9,12 @@ This directory preserves the owner's local Gemini CLI contribution to Ahmed Nagd
   delegate-setup/lane integration, shared fake-CLI support, and relay tests.
 - `base-commit.txt` pins the exact upstream revision against which the patch was rebased.
 
-The contribution was reconciled onto upstream `48b53d33b53ef260de76c3d2c1313e2c62a24820` on
-2026-11-19 (previously `3aa72d68`). Conflicts were only shared implementer lists, where upstream added `mcode`;
-both entries are kept. It preserves Gemini approval-mode validation and the `permissionMode` to `approvalMode`
-lane conversion. The
-overlay is separate from the vendored `delegate-setup` patch: do not duplicate Gemini behavior in
-`vendor/amElnagdy/delegate-skills/local-changes.patch`. It does not install skills, modify host
-settings, launch a real Gemini session, or publish upstream.
+The contribution is rebased onto upstream `70b879e291da96ec10feb1840aafdc214c45609c` (2026-12-02),
+separately from the vendor's `local-changes.patch`. It preserves Gemini approval-mode validation and the
+`permissionMode` to `approvalMode` lane conversion. The overlaid `AGENTS.md` keeps the upstream
+orchestrator-identity row and contains one Gemini CLI vocabulary row. Do not duplicate Gemini behavior in
+`vendor/amElnagdy/delegate-skills/local-changes.patch`. Applying the overlay does not install skills, modify
+host settings, launch a real Gemini session, or publish upstream.
 
 Recovery accepts a full Gemini session UUID in `--resume`, alongside the existing index/latest forms.
 Use the recorded UUID to continue a known assignment and compare the returned session ID before claiming
@@ -27,14 +26,16 @@ from saved artifacts after timeout/disconnect. It does not change ignore setting
 
 ## Apply to a separate upstream checkout
 
-From the root of Ahmed's `delegate-skills` checkout, ensure it is at the pinned base commit and
-create a local branch. Then check and apply the patch:
+From the root of Ahmed's `delegate-skills` checkout, create a local branch at the pinned upstream commit.
+Apply the vendor's local corrections first, then the Gemini overlay:
 
 ```powershell
 $overlay = 'C:\path\to\AI-skills\overlays\gemini-delegate'
-git switch -c feature/gemini-delegate 48b53d33b53ef260de76c3d2c1313e2c62a24820
-git apply --check "$overlay\changes.patch"
-git apply "$overlay\changes.patch"
+git switch -c feature/gemini-delegate 70b879e291da96ec10feb1840aafdc214c45609c
+git apply --check --unidiff-zero 'C:\path\to\AI-skills\vendor\amElnagdy\delegate-skills\local-changes.patch'
+git apply --unidiff-zero 'C:\path\to\AI-skills\vendor\amElnagdy\delegate-skills\local-changes.patch'
+git apply --check --unidiff-zero "$overlay\changes.patch"
+git apply --unidiff-zero "$overlay\changes.patch"
 ```
 
 Review the resulting diff and run the focused fake-CLI checks before use or proposal. Do not apply
@@ -50,6 +51,8 @@ vendor setup later, loses Gemini validation/normalization. Do not modify the ven
 
 The following creates a disposable source copy, checks the declared base, applies the overlay and runs offline gates.
 Set `$setup` to the AI-skills checkout. No CLI authentication, model calls or host installation happens in this block.
+The copied vendor tree may contain mixed working-tree line endings, so the patch commands set `core.autocrlf`
+explicitly while applying the zero-context overlay.
 
 ```powershell
 $setup = 'C:\path\to\AI-skills'
@@ -64,9 +67,9 @@ New-Item -ItemType Directory $geminiSource | Out-Null
 Get-ChildItem $vendor -Force | Copy-Item -Destination $geminiSource -Recurse -Force
 Push-Location $geminiSource
 try {
-  git apply --check (Join-Path $overlay 'changes.patch')
+  git -c core.autocrlf=true apply --check --unidiff-zero (Join-Path $overlay 'changes.patch')
   if ($LASTEXITCODE -ne 0) { throw 'Overlay applicability check failed.' }
-  git apply (Join-Path $overlay 'changes.patch')
+  git -c core.autocrlf=true apply --unidiff-zero (Join-Path $overlay 'changes.patch')
   if ($LASTEXITCODE -ne 0) { throw 'Overlay application failed.' }
   node --check test/relay-parity.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Applied parity script has invalid syntax.' }
@@ -88,6 +91,4 @@ For a separately scoped Gemini-only refresh, copy the complete `skills/delegate-
 directories from this staged source into each selected installed skill root, then verify every source file against
 its installed counterpart. Recheck host discovery and run the native smoke pack afterward.
 
-These gates test local source and fake CLIs; they do not establish native Windows/Gemini behavior. The 2026-10-30
-syntax correction removes accidental BOM-before-shebang and literal-backslash-newline edits from the parity-test
-patch. No relay runtime behavior or pinned upstream base was changed.
+These gates test local source and fake CLIs; they do not establish native Windows/Gemini behavior.

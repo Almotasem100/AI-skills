@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export async function runOpencode(h) {
   const workDir = h.freshRepo("work-opencode");
@@ -367,4 +367,127 @@ export async function runOpencode(h) {
       "--model", "fake/model",
       "--auto",
     ]));
+
+  // --stall-timeout: a live-but-silent opencode is killed early and reported "stalled";
+  // a steadily streaming run must not trip it.
+  const stallRun = (name, mode, extra = ["--stall-timeout", "1s"], timeout = "60s") => {
+    const outDir = join(h.scratch, `out-${name}-opencode`);
+    const started = Date.now();
+    const run = spawnSync(process.execPath, [
+      h.relayPath("opencode"),
+      "--brief", h.briefPath,
+      "--cd", h.freshRepo(`work-${name}-opencode`),
+      "--out-dir", outDir,
+      "--model", "fake/model",
+      "--timeout", timeout,
+      ...extra,
+    ], { env: { ...h.baseEnv, SMOKE_MODE: mode }, encoding: "utf8", timeout: 30_000 });
+    return { run, elapsed: Date.now() - started, value: existsSync(join(outDir, "result.json")) ? h.result(outDir) : {} };
+  };
+  const stall = stallRun("stall", "opencode-stall");
+  h.check("opencode stall: silent live run is killed well before --timeout and reported stalled",
+    stall.value.status === "stalled" &&
+    stall.run.status !== 0 &&
+    stall.elapsed < 20_000 &&
+    stall.value.stallTimeout === "1s" &&
+    stall.value.error?.includes("--stall-timeout 1s") &&
+    stall.value.sessionId === "ses_smoke_opencode_stall");
+  const steady = stallRun("steady", "opencode-steady");
+  h.check("opencode stall: a steadily streaming run longer than --stall-timeout completes",
+    steady.run.status === 0 && steady.value.status === "completed" &&
+    steady.value.finalMessage === "fake opencode finished");
+  const wallClock = stallRun("wall-clock-first", "opencode-stall", ["--stall-timeout", "30s"], "2s");
+  h.check("opencode stall: a wall-clock timeout that fires first keeps its cause",
+    wallClock.value.status === "timeout" &&
+    wallClock.value.error?.includes("--timeout 2s") &&
+    !wallClock.value.error?.includes("--stall-timeout"));
+  // The stall poll keeps ticking after a wall-clock kill until the child is gone, so a
+  // catcher that lingers must not relabel the run. opencode-delayed-shutdown exits 2.5s
+  // after SIGTERM: long enough for a 2s stall clock to trip if the poll did not stand
+  // down. Windows delivers no catchable SIGTERM (taskkill /f), so the fake cannot linger.
+  if (!h.WIN) {
+    const delayed = stallRun("wall-clock-delayed", "opencode-delayed-shutdown", ["--stall-timeout", "2s"], "1s");
+    h.check("opencode stall: a wall-clock timeout keeps its cause while the child shuts down",
+      delayed.run.status === 1 &&
+      delayed.value.status === "timeout" &&
+      delayed.value.exitCode === 1 &&
+      delayed.value.signal === null &&
+      delayed.value.error?.includes("--timeout 1s") &&
+      !delayed.value.error?.includes("--stall-timeout") &&
+      delayed.elapsed >= 3000);
+  }
+  const off = stallRun("stall-off", "opencode-steady", []);
+  h.check("opencode stall: --stall-timeout is opt-in (stallTimeout null by default)",
+    off.value.status === "completed" && off.value.stallTimeout === null);
+  const bad = spawnSync(process.execPath, [
+    h.relayPath("opencode"), "--brief", h.briefPath, "--model", "fake/model", "--stall-timeout", "soon",
+  ], { env: h.baseEnv, encoding: "utf8" });
+  h.check("opencode stall: invalid --stall-timeout is a usage error (exit 2)", bad.status === 2);
+
+  // 2.x --isolated: a private server and an empty config root, so the shared background service's
+  // plugins and the user's or project's config never reach the run.
+  const isolatedOutDir = join(h.scratch, "out-opencode-v2-isolated");
+  const isolatedArgsFile = join(h.scratch, "args-opencode-v2-isolated");
+  const isolated = spawnSync(process.execPath, [
+    h.relayPath("opencode"),
+    "--brief", h.briefPath,
+    "--cd", workDir,
+    "--out-dir", isolatedOutDir,
+    "--model", "fake/model",
+    "--read-only",
+    "--isolated",
+  ], {
+    env: {
+      ...h.baseEnv,
+      SMOKE_MODE: "opencode-success",
+      SMOKE_ARGS_FILE: isolatedArgsFile,
+      SMOKE_VERSION: "opencode v2.0.32",
+      // Inherited config inputs that would bring user config back.
+      OPENCODE_CONFIG: join(h.scratch, "user-opencode.json"),
+      OPENCODE_CONFIG_CONTENT: '{"plugin":["user-plugin"]}',
+      OPENCODE_CONFIG_PROJECT_DISABLE: "0",
+    },
+    encoding: "utf8",
+  });
+  const isolatedCapture = existsSync(isolatedArgsFile) ? JSON.parse(readFileSync(isolatedArgsFile, "utf8")) : {};
+  const isolatedConfig = isolatedCapture.opencodeEnv?.OPENCODE_CONFIG_DIR ?? "";
+  h.check("opencode 2.x --isolated: runs on a private server",
+    isolated.status === 0 &&
+    JSON.stringify(isolatedCapture.args) === JSON.stringify([
+      "run", "--format", "json", "--standalone",
+      "--agent", "plan",
+      "--model", "fake/model",
+    ]));
+  h.check("opencode 2.x --isolated: user and project config are off",
+    isolatedCapture.opencodeEnv?.OPENCODE_DISABLE_PROJECT_CONFIG === "1" &&
+    isolatedCapture.opencodeEnv?.OPENCODE_DISABLE_CLAUDE_CODE === "1" &&
+    basename(isolatedConfig).startsWith("opencode-isolated-") &&
+    isolatedCapture.emptyConfig === true && !existsSync(isolatedConfig));
+  h.check("opencode 2.x --isolated: inherited config inputs are dropped",
+    ["OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG_PROJECT_DISABLE"]
+      .every((key) => isolatedCapture.opencodeEnv && !(key in isolatedCapture.opencodeEnv)));
+  h.check("opencode 2.x --isolated: recorded in result.json",
+    JSON.parse(readFileSync(join(isolatedOutDir, "result.json"), "utf8")).isolated === true);
+
+  // 1.x has no --standalone, and its OPENCODE_CONFIG_DIR only adds a config root.
+  const isolated1ArgsFile = join(h.scratch, "args-opencode-v1-isolated");
+  const isolated1 = spawnSync(process.execPath, [
+    h.relayPath("opencode"),
+    "--brief", h.briefPath,
+    "--cd", workDir,
+    "--out-dir", join(h.scratch, "out-opencode-v1-isolated"),
+    "--model", "fake/model",
+    "--isolated",
+  ], {
+    env: {
+      ...h.baseEnv,
+      SMOKE_MODE: "opencode-success",
+      SMOKE_ARGS_FILE: isolated1ArgsFile,
+      SMOKE_VERSION: "1.18.30",
+    },
+    encoding: "utf8",
+  });
+  h.check("opencode 1.x --isolated is a usage error",
+    isolated1.status === 2 && /--isolated needs opencode 2\.x/.test(isolated1.stderr));
+  h.check("opencode 1.x --isolated: the CLI is never dispatched", !existsSync(isolated1ArgsFile));
 }

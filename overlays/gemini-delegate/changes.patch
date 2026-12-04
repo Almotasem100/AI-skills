@@ -1,5 +1,5 @@
 diff --git a/AGENTS.md b/AGENTS.md
-index 644746b..e7460fb 100644
+index 470383b..2890b04 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -2,16 +2,14 @@
@@ -31,16 +31,21 @@ index 644746b..e7460fb 100644
  | **brief** | the self-contained task spec sent to the implementer | "task file", "the prompt", "the spec" |
  | **gates** | the project's test/lint/build commands | "checks", "CI" |
  | **dispatch** | sending the brief to the implementer | "fire off", "kick off" |
-@@ -33,6 +31,8 @@ jargon. Use these terms; don't invent synonyms.
+@@ -32,9 +30,10 @@ jargon. Use these terms; don't invent synonyms.
+ | **lane** | a named fleet binding: implementer + optional dials (`model`, `effort` / `variant`, …) | "route", "profile" |
  | **fleet** | the user's set of lanes (which CLI handles which kind of work) | — |
- | **setup skill** / `delegate-setup` | utility that discovers CLIs and writes the lane map after approval | a `*-delegate` skill |
- | `exec`, `sandbox`, `resume`, `session`, `subagents` | Codex's own terms — use verbatim | don't paraphrase them; never use `subagents` as a generic synonym for implementer |
+ | **orchestrator identity** / agent selector (`--agent`, `DELEGATE_ORCHESTRATOR`) | names which orchestrator seat a global `agents` lane map belongs to; selects it at load/resolve, never guessed from the implementer key | implementer key |
+-| **setup skill** / `delegate-setup` | utility that discovers CLIs and writes the lane map after approval | a `*-delegate` skill |
+-| `exec`, `sandbox`, `resume`, `session`, `subagents` | Codex's own terms — use verbatim | don't paraphrase them; never use `subagents` as a generic synonym for implementer |
+-| `-p` / `--print`, `--yolo` (`--dangerously-skip-permissions`), `--permission-mode` (`standard`/`plan`/`auto-accept`), `--tools-all`, `--resume`, `--continue`, `--effort`, `--max-turns` | Command Code's own terms — use verbatim when discussing `cmd` | never say Command Code has a sandbox, or a write-capable mode between withheld-tools and `--yolo`: `--permission-mode auto-accept` and `--tools-all` do not enable edits headlessly. Never call the binary "the cmd shell" |
++| **setup skill** / `delegate-setup` | utility that discovers CLIs and writes the lane map after approval | a `*-delegate` skill |
++| `exec`, `sandbox`, `resume`, `session`, `subagents` | Codex's own terms — use verbatim | don't paraphrase them; never use `subagents` as a generic synonym for implementer |
 +| `--prompt`, `--model`, `--approval-mode` (`default`/`auto_edit`/`yolo`/`plan`), `--output-format stream-json`, `--resume`, `--list-sessions`, `session` | Gemini CLI terms | do not call approval modes a sandbox or imply `plan` is enforced read-only |
-+| `--prompt`, `--model`, `--approval-mode` (`default`/`auto_edit`/`yolo`/`plan`), `--output-format stream-json`, `--resume`, `--list-sessions`, `session` | Gemini CLI terms | do not call approval modes a sandbox or imply `plan` is enforced read-only |
- | `-p` / `--print`, `--yolo` (`--dangerously-skip-permissions`), `--permission-mode` (`standard`/`plan`/`auto-accept`), `--tools-all`, `--resume`, `--continue`, `--effort`, `--max-turns` | Command Code's own terms — use verbatim when discussing `cmd` | never say Command Code has a sandbox, or a write-capable mode between withheld-tools and `--yolo`: `--permission-mode auto-accept` and `--tools-all` do not enable edits headlessly. Never call the binary "the cmd shell" |
++| `-p` / `--print`, `--yolo` (`--dangerously-skip-permissions`), `--permission-mode` (`standard`/`plan`/`auto-accept`), `--tools-all`, `--resume`, `--continue`, `--effort`, `--max-turns` | Command Code's own terms — use verbatim when discussing `cmd` | never say Command Code has a sandbox, or a write-capable mode between withheld-tools and `--yolo`: `--permission-mode auto-accept` and `--tools-all` do not enable edits headlessly. Never call the binary "the cmd shell" |
  | `run`, `agent` (`build`/`plan`), `session` | OpenCode's own terms — use verbatim | "sandbox" (OpenCode has no sandbox enum; autonomy is the agent) |
  | `exec`, `sandbox`, `--json`, `--prompt-file`, `--session-id`, `--disable-approval`, `--disable-write`, `--disable-shell`, `--trust-workspace`, `--user-input-auto-resolve`, `--reasoning-effort`, `--provider` (`echo`/`meta`) | Muse's own terms — use verbatim when discussing `muse` | never call `--yolo` the default or a permission mode; `muse resume` is TUI-only and is never invoked; `--provider` is relay-only, not a fleet dial |
-@@ -59,7 +59,7 @@ version a run was made against is what makes the claim checkable; and claims tha
+ | `project`, `conversation`, `model`, `permissions`, `sandbox`, `TUI`, `tasks`, `subagents` | Antigravity's own terms — use verbatim when discussing `agy` | don't use `subagents` as a generic synonym for implementer |
+@@ -60,7 +59,7 @@ version a run was made against is what makes the claim checkable; and claims tha
  ("verified" without a run → hedge or cut). Every
  CLI flag, field, and command in the docs must match the installed implementer CLI (`claude` /
  `cline` / `codex` / `opencode` / `agy` / `grok` / `kimi` / `muse` / `qodercli` / `vibe` / `cursor-agent` / `pi` /
@@ -49,7 +54,7 @@ index 644746b..e7460fb 100644
  
  ## Conventions
  
-@@ -94,9 +94,9 @@ CLI flag, field, and command in the docs must match the installed implementer CL
+@@ -95,9 +94,9 @@ CLI flag, field, and command in the docs must match the installed implementer CL
  - Smoke-test any changed script directly (e.g. `node skills/<skill>/scripts/relay.mjs --help`, and a
    no-write or read-only run against a throwaway repo) before relying on it.
  - If you touch how a `relay.mjs` launches its implementer CLI, smoke-test on Windows too (native
@@ -62,10 +67,10 @@ index 644746b..e7460fb 100644
    args, and all value flags are token-validated.
    The `claude` and `cursor-agent` launches serialize a pre-joined
 diff --git a/README.md b/README.md
-index ca302ce..a266de1 100644
+index 80fd991..84ce909 100644
 --- a/README.md
 +++ b/README.md
-@@ -71,6 +71,7 @@ Skip setup when you want one implementer or one-off dials. Pick the skill for a
+@@ -79,6 +79,7 @@ Skip setup when you want one implementer or one-off dials. Pick the skill for a
  | [`codex-delegate`](skills/codex-delegate/SKILL.md) | [OpenAI Codex](https://github.com/openai/codex) (`codex`) | `--sandbox workspace-write` | `--read-only` | `--resume-last`, `--session <id>` |
  | [`commandcode-delegate`](skills/commandcode-delegate/SKILL.md) | [Command Code](https://commandcode.ai/docs/headless) (`cmd`; `cmdc` on Windows) | `--yolo` — the only headless write state; no sandbox [^commandcode] | `--read-only` (withheld tools + `plan`) | `--continue-last`, `--session <id>` |
  | [`cursor-delegate`](skills/cursor-delegate/SKILL.md) | [Cursor Agent](https://cursor.com/cli) (`cursor-agent`) | `--force`; `--no-force` withholds command approval | `--read-only` (plan mode) | `--resume-last`, `--session <id>` |
@@ -73,8 +78,8 @@ index ca302ce..a266de1 100644
  | [`grok-delegate`](skills/grok-delegate/SKILL.md) | Grok Build (`grok`) | workspace-scoped; `--full-access` opt-in | `--read-only` — best-effort [^grok] | `--resume-last`, `--session <id>` |
  | [`kimi-delegate`](skills/kimi-delegate/SKILL.md) | [Kimi Code](https://moonshotai.github.io/kimi-code/en/) (`kimi`) | `auto permission mode`, always | — [^none] | `--resume-last`, `--session <id>` |
  | [`mcode-delegate`](skills/mcode-delegate/SKILL.md) | [MiniMax Code](https://agent.minimax.io/docs/cli/quick-start) (`mcode`) | `--permission smart`; `full` opt-in; no sandbox [^mcode] | `--read-only` — advisory prompt + tripwire [^mcode] | `--session <id>` |
-@@ -422,6 +423,15 @@ Per skill — platform, CLI version, and what the run exercised:
-   flag-override against relays. The smoke suite runs live discovery against installed CLIs
+@@ -449,6 +450,15 @@ Per skill — platform, CLI version, and what the run exercised:
+   env selector through the fake CLI. The smoke suite runs live discovery against installed CLIs
    (versions vary by machine). Native Windows discover smoke not yet claimed.
  
 +- `gemini-delegate` — native Windows, `gemini` 0.62.0: offline `--help`/`--version`
@@ -90,7 +95,7 @@ index ca302ce..a266de1 100644
  shim path has a run above), exact-head `cline`, `grok`, `kimi`, `muse`,
  `pi`, `qoder`, `vibe`, and `omp` (`codex`/`opencode`/`grok`/`commandcode`/`mcode` have contract-tested `.cmd` shim handling;
 diff --git a/skills.sh.json b/skills.sh.json
-index 7154375..a2de2e1 100644
+index 4d43e3b..17d517c 100644
 --- a/skills.sh.json
 +++ b/skills.sh.json
 @@ -16,6 +16,7 @@
@@ -102,10 +107,10 @@ index 7154375..a2de2e1 100644
          "omp-delegate",
          "aider-delegate",
 diff --git a/skills/delegate-setup/references/schema.md b/skills/delegate-setup/references/schema.md
-index 1264c87..77b5d0c 100644
+index 5b312ca..8c5661a 100644
 --- a/skills/delegate-setup/references/schema.md
 +++ b/skills/delegate-setup/references/schema.md
-@@ -53,6 +53,7 @@ later-edited project config fails closed until it is reviewed and written again
+@@ -114,6 +114,7 @@ later-edited project config fails closed until it is reviewed and written again
  | `mcode` | mcode-delegate | `mcode` | model, effort, timeout, readOnly |
  | `opencode` | opencode-delegate | `opencode` | model, **variant**, timeout, readOnly |
  | `agy` | agy-delegate | `agy` | model, effort, timeout, readOnly |
@@ -113,7 +118,7 @@ index 1264c87..77b5d0c 100644
  | `grok` | grok-delegate | `grok` | model, effort, sandbox, timeout, readOnly |
  | `kimi` | kimi-delegate | `kimi` | model, timeout |
  | `muse` | muse-delegate | `muse` | model, effort, timeout, readOnly |
-@@ -72,6 +73,13 @@ write tool and exit 0 having changed nothing. ZCode has no `--model` flag — th
+@@ -133,6 +134,13 @@ write tool and exit 0 having changed nothing. ZCode has no `--model` flag — th
  the CLI's own config file — so `model` is not a dial for `zcode` lanes. ZCode also ships its CLI
  inside the desktop app rather than on PATH, so discovery falls back to the installed app bundle.
  
@@ -128,10 +133,10 @@ index 1264c87..77b5d0c 100644
  Muse `effort` is `--reasoning-effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`). Muse `--provider echo|meta` is relay-only — do not write `provider` on a `muse` lane.
  MiniMax Code (`mcode`) `model` is `provider/model` or `provider/model#variant`; its `effort` levels are model-specific and `mcode` checks them at dispatch. An `mcode` lane `readOnly: true` is advisory — a prompt plus the Git-visible tripwire — because `mcode exec` has no read-only setting.
 diff --git a/skills/delegate-setup/scripts/config.mjs b/skills/delegate-setup/scripts/config.mjs
-index b11dcaa..89b1082 100644
+index 2b1a240..9733b60 100644
 --- a/skills/delegate-setup/scripts/config.mjs
 +++ b/skills/delegate-setup/scripts/config.mjs
-@@ -36,6 +36,7 @@ import {
+@@ -40,6 +40,7 @@ import {
    CODEX_SANDBOX,
    CONFIG_VERSION,
    GROK_SANDBOX,
@@ -139,7 +144,7 @@ index b11dcaa..89b1082 100644
    IMPLEMENTER_BY_KEY,
    LANE_NAME,
    MODEL_TOKEN,
-@@ -255,6 +256,9 @@ function validateDialValue(implementer, field, value, laneName, label) {
+@@ -307,6 +308,9 @@ function validateDialValue(implementer, field, value, laneName, label) {
    if (field === "permissionMode" && implementer === "qoder" && !QODER_PERMISSION.includes(value)) {
      return `${label}: lane ${laneName}.permissionMode must be one of: ${QODER_PERMISSION.join(", ")}`;
    }
@@ -150,7 +155,7 @@ index b11dcaa..89b1082 100644
    // have no permission client, so they change nothing and still exit 0.
    if (field === "permissionMode" && implementer === "zcode" && !ZCODE_MODE.includes(value)) {
 diff --git a/skills/delegate-setup/scripts/implementers.mjs b/skills/delegate-setup/scripts/implementers.mjs
-index b368d8e..a38e80a 100644
+index 77ccd5b..90cb142 100644
 --- a/skills/delegate-setup/scripts/implementers.mjs
 +++ b/skills/delegate-setup/scripts/implementers.mjs
 @@ -46,6 +46,20 @@
@@ -192,10 +197,10 @@ index b368d8e..a38e80a 100644
    /** Keep in lockstep with opencode-delegate MODEL_TOKEN: adds # for provider/model#variant (opencode 2.x), plus @ and ~ for catalog ids (@cf/..., model@default, ~vendor/model-latest). */
    opencode: /^[A-Za-z0-9][A-Za-z0-9._:@~\/#-]*$/,
 diff --git a/skills/delegate-setup/scripts/lane.mjs b/skills/delegate-setup/scripts/lane.mjs
-index c44c890..3436448 100644
+index c97ade3..30d263c 100644
 --- a/skills/delegate-setup/scripts/lane.mjs
 +++ b/skills/delegate-setup/scripts/lane.mjs
-@@ -77,6 +77,10 @@ export function resolveLaneForRelay(cwd, laneName, implementerKey) {
+@@ -105,6 +105,10 @@ export function resolveLaneForRelay(cwd, laneName, implementerKey, agentIdentity
  
  function normalizeDials(implementerKey, raw) {
    const dials = { ...raw };
@@ -208,7 +213,7 @@ index c44c890..3436448 100644
        const map = {
 diff --git a/skills/gemini-delegate/SKILL.md b/skills/gemini-delegate/SKILL.md
 new file mode 100644
-index 0000000..28a4f69
+index 0000000..71185dc
 --- /dev/null
 +++ b/skills/gemini-delegate/SKILL.md
 @@ -0,0 +1,98 @@
@@ -312,7 +317,7 @@ index 0000000..28a4f69
 +Neither headless write approval nor plan-mode containment has been live-tested.
 diff --git a/skills/gemini-delegate/references/dispatch-and-poll.md b/skills/gemini-delegate/references/dispatch-and-poll.md
 new file mode 100644
-index 0000000..b8597b7
+index 0000000..a7801b5
 --- /dev/null
 +++ b/skills/gemini-delegate/references/dispatch-and-poll.md
 @@ -0,0 +1,100 @@
@@ -418,7 +423,7 @@ index 0000000..b8597b7
 +contract, not model correctness, trust/approval policy, or enforced read-only behavior.
 diff --git a/skills/gemini-delegate/references/multi-task-queues.md b/skills/gemini-delegate/references/multi-task-queues.md
 new file mode 100644
-index 0000000..e7af826
+index 0000000..64b8945
 --- /dev/null
 +++ b/skills/gemini-delegate/references/multi-task-queues.md
 @@ -0,0 +1,30 @@
@@ -454,7 +459,7 @@ index 0000000..e7af826
 +gates. Report what was verified, what remains unverified, and any uncommitted work.
 diff --git a/skills/gemini-delegate/references/review-and-land.md b/skills/gemini-delegate/references/review-and-land.md
 new file mode 100644
-index 0000000..84c5e1f
+index 0000000..e363405
 --- /dev/null
 +++ b/skills/gemini-delegate/references/review-and-land.md
 @@ -0,0 +1,28 @@
@@ -488,7 +493,7 @@ index 0000000..84c5e1f
 +edits blindly from tool events.
 diff --git a/skills/gemini-delegate/references/writing-the-brief.md b/skills/gemini-delegate/references/writing-the-brief.md
 new file mode 100644
-index 0000000..36db7ca
+index 0000000..66cff52
 --- /dev/null
 +++ b/skills/gemini-delegate/references/writing-the-brief.md
 @@ -0,0 +1,37 @@
@@ -531,7 +536,7 @@ index 0000000..36db7ca
 +project-scoped. Re-pass approval and model choices deliberately on each dispatch.
 diff --git a/skills/gemini-delegate/scripts/relay.mjs b/skills/gemini-delegate/scripts/relay.mjs
 new file mode 100644
-index 0000000..9437a6b
+index 0000000..2b4f5dd
 --- /dev/null
 +++ b/skills/gemini-delegate/scripts/relay.mjs
 @@ -0,0 +1,579 @@
@@ -1115,7 +1120,7 @@ index 0000000..9437a6b
 +
 +main().catch((error) => { process.stderr.write(`relay: unexpected internal error: ${error.stack || error}\n`); process.exit(2); });
 diff --git a/test/event-scanner.mjs b/test/event-scanner.mjs
-index e535c94..3baee09 100644
+index e738a67..67d65c5 100644
 --- a/test/event-scanner.mjs
 +++ b/test/event-scanner.mjs
 @@ -30,9 +30,17 @@ function loadScanner(relay, symbol, onVisit) {
@@ -1192,7 +1197,7 @@ index e535c94..3baee09 100644
    const { events, scan } = collectScanner(makeLineScanner);
    scan('{"a":1}\n{"b":2}\n');
 diff --git a/test/fixtures/fake-cli.cjs b/test/fixtures/fake-cli.cjs
-index d3ae4de..dfbc46a 100644
+index 5349254..d216785 100644
 --- a/test/fixtures/fake-cli.cjs
 +++ b/test/fixtures/fake-cli.cjs
 @@ -81,6 +81,32 @@ if (["cursor-stall", "cursor-delayed-shutdown", "cursor-slow-tool", "cursor-stea
@@ -1229,7 +1234,7 @@ index d3ae4de..dfbc46a 100644
    fs.writeFileSync(process.env.SMOKE_ARGS_FILE, JSON.stringify(args));
    if (process.env.SMOKE_ENV_FILE) fs.writeFileSync(process.env.SMOKE_ENV_FILE, JSON.stringify(capturedEnv()));
 diff --git a/test/harness/constants.mjs b/test/harness/constants.mjs
-index dc7ff24..b14c7b1 100644
+index fc62c22..f802e0a 100644
 --- a/test/harness/constants.mjs
 +++ b/test/harness/constants.mjs
 @@ -1,6 +1,6 @@
@@ -1249,7 +1254,7 @@ index dc7ff24..b14c7b1 100644
  
  export const WIN = process.platform === "win32";
 diff --git a/test/harness/install-shim.mjs b/test/harness/install-shim.mjs
-index ccabeeb..89a3fa6 100644
+index e74c95e..ace7cf1 100644
 --- a/test/harness/install-shim.mjs
 +++ b/test/harness/install-shim.mjs
 @@ -14,7 +14,7 @@ export function installShim(h) {
@@ -1262,7 +1267,7 @@ index ccabeeb..89a3fa6 100644
      }
      const windir = process.env.WINDIR || "C:\\Windows";
 diff --git a/test/relay-isolated.mjs b/test/relay-isolated.mjs
-index fb3f0e2..8a1ef4c 100644
+index cb456d9..afc25b5 100644
 --- a/test/relay-isolated.mjs
 +++ b/test/relay-isolated.mjs
 @@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
@@ -1275,7 +1280,7 @@ index fb3f0e2..8a1ef4c 100644
  const check = (name, condition) => {
    console.log(`${condition ? "  ok " : "  FAIL"}  ${name}`);
 diff --git a/test/relay-parity.mjs b/test/relay-parity.mjs
-index 663fa10..a3f0282 100644
+index 75c3f18..51094f2 100644
 --- a/test/relay-parity.mjs
 +++ b/test/relay-parity.mjs
 @@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
@@ -1307,7 +1312,7 @@ index 663fa10..a3f0282 100644
    // status, both raw diffs, then hash-object per dirty path) rather than the
    // per-path fingerprints the other four share, so its readOnlyVerdict has a
 diff --git a/test/relay-smoke.mjs b/test/relay-smoke.mjs
-index 4be665b..0b9547c 100644
+index a3faa94..bb4f100 100644
 --- a/test/relay-smoke.mjs
 +++ b/test/relay-smoke.mjs
 @@ -10,7 +10,7 @@
@@ -1343,7 +1348,7 @@ index 4be665b..0b9547c 100644
   * their own; both assert that this grandchild dies with the implementer.
 diff --git a/test/relay/gemini.mjs b/test/relay/gemini.mjs
 new file mode 100644
-index 0000000..1c22487
+index 0000000..124f3c9
 --- /dev/null
 +++ b/test/relay/gemini.mjs
 @@ -0,0 +1,243 @@
@@ -1591,7 +1596,7 @@ index 0000000..1c22487
 +    JSON.stringify(entry.supports) === JSON.stringify(["model", "permissionMode", "timeout"]));
 +}
 diff --git a/test/relay/index.mjs b/test/relay/index.mjs
-index e9b25ca..2f7dc3d 100644
+index 946d196..1c90332 100644
 --- a/test/relay/index.mjs
 +++ b/test/relay/index.mjs
 @@ -25,10 +25,12 @@ import { runMcode } from "./mcode.mjs";
@@ -1608,7 +1613,7 @@ index e9b25ca..2f7dc3d 100644
    ["cline", runCline],
    ["agy", runAgy],
 diff --git a/test/relay/orphan-stdio.mjs b/test/relay/orphan-stdio.mjs
-index ae22c79..d421c4b 100644
+index 60340b3..bb48e26 100644
 --- a/test/relay/orphan-stdio.mjs
 +++ b/test/relay/orphan-stdio.mjs
 @@ -45,14 +45,17 @@ for (const skill of h.SKILLS) {
@@ -1632,7 +1637,7 @@ index ae22c79..d421c4b 100644
      h.check(`${skill} orphan-near-timeout: the watchdog does not relabel the run as timeout (got ${result?.status})`,
        result != null && result.status !== "timeout");
 diff --git a/test/relay/preflight.mjs b/test/relay/preflight.mjs
-index 903d040..217abed 100644
+index 05275bc..5a25d5e 100644
 --- a/test/relay/preflight.mjs
 +++ b/test/relay/preflight.mjs
 @@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from
@@ -1654,7 +1659,7 @@ index 903d040..217abed 100644
      const outDir = join(h.scratch, `out-dep0190-${skill}`);
      const argsPath = join(h.scratch, `args-dep0190-${skill}.json`);
 diff --git a/test/relay/timeout-tree.mjs b/test/relay/timeout-tree.mjs
-index e60e615..a0ece12 100644
+index e0761fa..8c00e35 100644
 --- a/test/relay/timeout-tree.mjs
 +++ b/test/relay/timeout-tree.mjs
 @@ -6,6 +6,7 @@ export async function runTimeoutTree(h) {

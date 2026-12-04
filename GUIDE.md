@@ -50,8 +50,8 @@ invoked explicitly.
 | After implementing | `clean-code-guard`, `test-guard`, `docs-guard` | Second-pass checks on code, tests and docs | Tech lead (vendor) |
 | Before pushing | `two-axis-review` | Reviews your diff against the repo's standards **and** the spec | Pocock (vendor, renamed) |
 | PR | `describe-pr` | Writes the PR: What from git, Why from approved sources, Testing from real evidence | Mine |
-| PR comments | `babysit-pr` | Works through bot/Copilot comments; **asks before pushing or posting** | Tech lead (vendor, changed) |
-| Big PRs, optional | `debate-review` | Two models review a PR and argue before posting | Tech lead (vendor) |
+| PR comments | `babysit-pr` | Works through bot/Copilot comments; **asks before pushing, replying, creating tracking issues or resolving threads** | Tech lead (vendor, changed) |
+| Big PRs, optional | `debate-review` | Two models review a PR and argue before posting; inspect supplied specs for sensitive content first | Tech lead (vendor) |
 | Explicit closeout | `work-closeout` | Reconciles completed work into durable records; only on request | Mine |
 | Real transfer or pause | `handoff` (by name) | Brief for another agent/environment when project records are not enough | Pocock (pinned) |
 
@@ -223,10 +223,10 @@ your everyday lanes or installs tools.
   keep the final summary in the working record as the agreed requirements.
 - **Implement and check:** "Implement this change and run the relevant project checks." Then, if useful, "run
   clean-code-guard on this change" (or `test-guard`, `docs-guard`). Guard findings still need your judgment.
-- **Review two ways:** "Use two-axis-review since develop; the spec is <path to LLD or grill summary>." It compares
-  `<base>...HEAD`, so it needs a resolvable base and committed changes; uncommitted work is not included.
+- **Review two ways:** "Use two-axis-review since develop; the spec is <path to LLD or grill summary>." It needs a
+  resolvable fixed point and reviews tracked changes since it, including staged and unstaged work, plus untracked files.
 - **PR text:** "Write the PR description. Ticket APP-123 'Navbar'. Tested: ng build, 108/108 specs." (see `describe-pr` below)
-- **PR comments:** "Babysit PR 123." It verifies each bot finding, fixes real ones locally, and asks before pushing or replying.
+- **PR comments:** "Babysit PR 123." It verifies each bot finding, fixes real ones locally, and asks before publishing pushes, replies, tracking issues or thread resolutions.
 
 ### Big ticket (Full Feature)
 

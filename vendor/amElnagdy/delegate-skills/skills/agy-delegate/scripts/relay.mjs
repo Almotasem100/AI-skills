@@ -26,24 +26,15 @@
  * human explicitly accepts it. Pass --sandbox to enable Antigravity's terminal
  * sandbox for the run.
  *
- * `--read-only` composes both: `--sandbox --dangerously-skip-permissions`. That
- * pairing looks alarming and is deliberate — the sandbox is the enforcement and
- * the auto-approve only lets tools run *inside* it. Plan mode alone cannot do
- * the job: headless `--print` has no way to answer a permission prompt, so agy
- * auto-denies the first tool that needs one and the run returns nothing at all
- * ("a tool required the \"command\" permission that headless mode cannot prompt
- * for"). Verified on agy 1.1.28, macOS: under --sandbox, writes to the working
- * tree are overlaid and discarded, and every path outside the workspace fails
- * with EPERM for read *and* write.
+ * LOCAL CHANGE: A write run inherits agy's configured agent mode; this relay does not set
+ * `agentMode` or request Auto. Headless --print may auto-deny tools that need a
+ * permission prompt. result.json records the `agentMode` and `toolPermission`
+ * agy logged as diagnostics, not as proof that access was enforced.
  *
- * Two consequences worth knowing before choosing this lane:
- *   - The sandbox confines READS to the workspace too. A brief that cites an
- *     absolute path outside --cd cannot be followed; keep briefs self-contained
- *     or add the path with agy's own --add-dir.
- *   - Inside the workspace a write appears to succeed to the agent — it reads
- *     its own overlay back — and is then discarded. The tree is safe, but a
- *     confused run may report edits it did not make. Trust `touchedFiles`, not
- *     the agent's account of itself.
+ * `--read-only` passes `--sandbox` only. The terminal sandbox does not constrain
+ * Antigravity's Edit tool; the Git tripwire reports observed changes after
+ * dispatch but does not prevent them. Use a disposable working tree when edits
+ * must be contained.
  *
  * Usage:
  *   node relay.mjs --brief <file> [options]
@@ -60,12 +51,8 @@
  *   --resume-last           Continue the most recent Antigravity conversation; send only the delta brief.
  *   --conversation <id>     Continue a specific Antigravity conversation; send only the delta brief.
  *   --sandbox               Enable Antigravity's terminal sandbox for this run.
- *   --read-only             Review/diagnosis with no edits: runs under agy's sandbox with
- *                           tool approval auto-granted inside it (`--sandbox
- *                           --dangerously-skip-permissions`). Reads and writes are both
- *                           confined to the workspace. Mutually exclusive with
- *                           --dangerously-skip-permissions as a flag: that alone, without
- *                           the sandbox, is full access.
+ *   --read-only             Request review with the terminal sandbox; no permission bypass.
+ *                           Direct file tools may still write. See readOnlyViolation after the run.
  *   --dangerously-skip-permissions
  *                           Auto-approve Antigravity tool permission requests. Use only with human approval.
  *                           Mutually exclusive with --read-only.
@@ -87,7 +74,8 @@
  *   -h, --help              Show this help.
  *
  * Result: written to <out-dir>/result.json and summarized on stdout -
- *   status, exitCode, agyVersion, projectId, conversationId, finalMessage
+ *   status, exitCode, agyVersion, projectId, conversationId, agentMode and
+ *   toolPermission (as agy logged them; null if the log lacks them), finalMessage
  *   (Antigravity's own report), touchedFiles (git porcelain, null if git can't report),
  *   readOnlyViolation (on --read-only), and the paths to brief.txt, final.txt, agy.log, and stderr.txt.
  *
@@ -116,7 +104,8 @@ import { StringDecoder } from "node:string_decoder";
 const DEFAULT_PRINT_TIMEOUT = "30m";
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_TIMER_DURATION = "596h31m23s";
-const VERSION_PROBE_TIMEOUT_MS = 10_000;
+// A loaded Windows host made a 10s ceiling abort healthy dispatches; allow 60s (see #149).
+const VERSION_PROBE_TIMEOUT_MS = 60_000;
 // agy logs one of these per model request; a healthy run emits them steadily between tool steps.
 const GENERATION_MARKER = "streamGenerateContent";
 
@@ -478,12 +467,9 @@ function buildArgv(opts, brief, run) {
   if (opts.model) argv.push("--model", opts.model);
   if (opts.effort) argv.push("--effort", opts.effort);
   if (opts.readOnly) {
-    // The sandbox is the enforcement; the auto-approve only lets tools run
-    // inside it. `--mode plan` was the old mapping and could not work headless:
-    // agy auto-denies any tool needing a permission prompt, so the first
-    // command ended the run with nothing returned. See the header for what the
-    // sandbox does and does not cover.
-    argv.push("--sandbox", "--dangerously-skip-permissions");
+    // LOCAL CHANGE: the terminal sandbox is not read-only enforcement for Antigravity's Edit tool.
+    // Do not grant the permission bypass; the Git tripwire only detects observed changes.
+    argv.push("--sandbox");
   } else {
     if (opts.sandbox) argv.push("--sandbox");
     if (opts.dangerouslySkipPermissions) argv.push("--dangerously-skip-permissions");
@@ -498,7 +484,7 @@ function buildArgv(opts, brief, run) {
 }
 
 function parseIdsFromLog(logPath) {
-  if (!existsSync(logPath)) return { projectId: null, conversationId: null };
+  if (!existsSync(logPath)) return { projectId: null, conversationId: null, agentMode: null, toolPermission: null };
   const text = readFileSync(logPath, "utf8");
   const projectMatches = [
     /project: created project "[^"]*" \(id=([0-9a-f-]+)\)/i,
@@ -519,7 +505,33 @@ function parseIdsFromLog(logPath) {
   return {
     projectId: firstMatch(projectMatches),
     conversationId: firstMatch(conversationMatches),
+    ...parseModeFromLog(text),
   };
+}
+
+// The agent mode and tool-permission setting agy actually ran with, read from its log.
+// Diagnostic only: agy does not document this log format as stable, so a missing
+// line yields null rather than a guess.
+function parseModeFromLog(text) {
+  const toolPermission = text.match(/toolPermission=([A-Za-z-]+)/);
+  if (!/Print mode: starting/.test(text)) {
+    return { agentMode: null, toolPermission: toolPermission ? toolPermission[1] : null };
+  }
+  const modes = [...text.matchAll(/SetCycleMode called: ([A-Za-z-]+)/g)];
+  return {
+    agentMode: modes.length ? modes[modes.length - 1][1] : null,
+    toolPermission: toolPermission ? toolPermission[1] : null,
+  };
+}
+
+function permissionDeniedError(tool, ids) {
+  let cause = "";
+  if (ids.toolPermission === "strict") {
+    cause = " agy ran with toolPermission \"strict\", which makes every tool ask regardless of agent mode.";
+  } else if (ids.agentMode && ids.agentMode !== "auto") {
+    cause = ` agy ran in its "${ids.agentMode}" agent mode.`;
+  }
+  return `Antigravity auto-denied the ${tool} permission because headless --print cannot prompt.${cause} Add an allow-rule, or ask the human whether to re-dispatch with --dangerously-skip-permissions and treat that run as full access`;
 }
 
 // Returns a poll function: true when agy.log gained a generation line since the last poll.
@@ -581,6 +593,8 @@ function makeResultWriter(opts, version, run) {
       agyVersion: version,
       projectId: ids.projectId,
       conversationId: ids.conversationId,
+      agentMode: ids.agentMode,
+      toolPermission: ids.toolPermission,
       startedAt: run.startedAt,
       finishedAt: new Date().toISOString(),
       briefPath: run.briefPath,
@@ -833,7 +847,7 @@ function dispatchToAgy(opts, brief, run, writeResult, watchdogMs, stallMs) {
               : `agy did not exit within --print-timeout ${opts.printTimeout} plus 60s grace; killed by the relay watchdog`,
           }
         : permissionDenied
-          ? { error: `Antigravity auto-denied the ${permissionDenied[1]} permission because headless --print cannot prompt; ask the human whether to re-dispatch with --dangerously-skip-permissions and treat that run as full access` }
+          ? { error: permissionDeniedError(permissionDenied[1], parseIdsFromLog(run.logPath)) }
           : silentNoop
             ? { error: "agy exited 0 without a final message or observable working-tree changes; the relay cannot confirm this dispatch completed" }
             : abandonedBackground
