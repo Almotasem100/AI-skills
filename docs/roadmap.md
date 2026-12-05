@@ -29,15 +29,14 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
 
 ## Next
 
-1. Decide whether native-host verification is required before refresh. Only after the owner authorizes refresh,
-   update selected installed copies with `node tools/refresh/refresh.mjs` (see
-   [GUIDE.md §6](../GUIDE.md#6-keeping-them-up-to-date)); all 19 relay folders are refresh-supported, and
-   Gemini-enabled installations need the overlay path. Then confirm in a fresh session that the skills load and that
-   the contract is read. Decide whether the three extra rules in the OpenCode host `AGENTS.md` belong in
-   `instructions/global-instructions.md`.
+1. The December upstream refresh is complete per the local report; installed-file parity and discovery-name checks
+   passed, but fresh native-host behavior remains unverified. Refresh the changed shared contract after its source
+   checks pass and confirm normal loading on the next relevant session. Decide whether the three extra rules in the
+   OpenCode host `AGENTS.md` belong in `instructions/global-instructions.md`.
 2. When ready, switch the local Gemini lane to run through OpenCode, keeping the selected model and permissions.
-   Check the first real dispatch; the route decision itself is settled.
-3. Collect new friction in [friction-log.md](friction-log.md) and review it after a few real tickets.
+   Check the first real dispatch; the route decision itself is settled, subject to supported provider/account use. Confirm Antigravity account-use authorization before delegation; do not alter fleet configuration implicitly.
+3. Check installed OpenCode Code Mode and automation availability read-only; no new plugin or scheduled job is required.
+4. Collect new friction in [friction-log.md](friction-log.md) and review it after a few real tickets.
 
 ## Deferred
 
@@ -45,5 +44,6 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
   recovery stay as they are.
 - Publishing the Gemini overlay upstream (needs owner scope).
 - A standalone installer and secret-free fleet/lane export examples.
+- Research dispositions and revisit conditions: [December workflow research](records/workflow-research-reconciliation-2026-12.md).
 - Candidate enhancements in [records/future-ideas.md](records/future-ideas.md) (team workspace, persistent
   coordination, watchdog, integrations). These are ideas, not planned work.

@@ -220,7 +220,9 @@ need runtime verification.
 Establish what failed before changing anything: code, a check, environment/tooling, evidence or authorization each
 need different responses. These are diagnostic prompts, not mandatory classification paperwork. Preserve the
 error/result, revision and partial effects; make the smallest supported correction with bounded retries. If
-equivalent attempts make no progress, rethink the diagnosis or report the blocker. Do not loop.
+equivalent attempts make no progress, rethink the diagnosis or report the blocker. Stop costly inconclusive checks
+when further attempts are unlikely to change acceptance; report the uncertainty and bring unresolved required gates
+to the owner for disposition under **Authorization and checkpoints**. Do not loop.
 
 - An observed implementation failure warrants a supported fix.
 - **Verification blocked** by login, fixture or infrastructure needs prerequisite recovery or an honest
@@ -264,6 +266,8 @@ When a project uses delivery slices:
 
 ### Choosing and batching checks
 
+- Distinguish required acceptance checks from supporting or exploratory checks before costly execution, using the
+  requested outcome and project gates. Optional checks do not become completion gates merely because they were attempted.
 - Choose checks by changed behavior, risk and project requirements; write relevant tests with the change. When input
   spaces, parsers, serializers, state transitions or behavior-preserving migrations warrant it, consider
   property/invariant or differential checks against a known baseline and retain a minimized failing case as a
@@ -290,7 +294,8 @@ Take consequential acceptance criteria and review rules from a separately identi
 approved specification revision). Review changes to assertions, fixtures, expected results or review rules against
 that baseline and keep approved criteria and coverage unless changed under **Authorization and checkpoints**.
 Record the baseline revision and the tested commit or build, including uncommitted changes when testing a working
-tree. Recheck affected claims when the candidate or acceptance inputs change. After a branch rewrite, reuse checks
+tree. When attributing failures to an existing baseline, retain comparable failed-case identifiers and relevant
+failure evidence; equal aggregate counts alone do not establish equivalence. Recheck affected claims when the candidate or acceptance inputs change. After a branch rewrite, reuse checks
 when the verified tree and inputs are unchanged and the checks do not depend on commit, branch or environment.
 
 ### Deployed verification
