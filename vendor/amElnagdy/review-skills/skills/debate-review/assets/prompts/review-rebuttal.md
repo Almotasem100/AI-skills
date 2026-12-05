@@ -5,6 +5,8 @@ matching `debate-review.final.v1` and nothing after it.
 
 ## Input
 - Repository checked out at the PR head. Base: `{{BASE}}`. Head: `{{HEAD}}`.
+- Specification evidence (LOCAL CHANGE; use this source when deciding Spec findings):
+{{SPEC}}
 - Position A, the original findings (`F*`):
 {{FINDINGS_JSON}}
 - Position B, verdicts on each `F*` plus any additional findings (`D*`):

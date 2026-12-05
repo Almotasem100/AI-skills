@@ -21,8 +21,8 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
   overlay-based refresh path.
 - **Verification:** the last root `npm test` passed 51/51. The corrected focused Agy lane smoke passes; the full Windows
   delegate matrix remains incomplete after a 600-second timeout and a later run stopped early. The latest full
-  review-skills run after the junction fix reported 45/75 passing, 28 failures and 2 skips. Failures remain tied
-  to Windows host/tool limitations; the new junction regression passes. See the December 2026 reconciliation record.
+   review-skills run after the junction fix reported 45/75 passing, 28 failures and 2 skips. Individual failure
+   equivalence remains unverified; the junction regression passes. See the December 2026 reconciliation record.
   Gemini overlay application, relay-parity and focused smoke checks passed.
   Behavior in installed hosts is checked with the [native-smoke pack](../test/native-smoke/README.md) and has not
   been rerun.
@@ -30,18 +30,23 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
 ## Next
 
 1. The December upstream refresh is complete per the local report; installed-file parity and discovery-name checks
-   passed, but fresh native-host behavior remains unverified. Refresh the changed shared contract after its source
-   checks pass and confirm normal loading on the next relevant session. Decide whether the three extra rules in the
+   passed, but fresh native-host behavior remains unverified. Refresh installed changes only after source checks
+   pass and with explicit owner authorization. Confirm normal loading on the next relevant session. Decide whether the three extra rules in the
    OpenCode host `AGENTS.md` belong in `instructions/global-instructions.md`.
-2. When ready, switch the local Gemini lane to run through OpenCode, keeping the selected model and permissions.
-   Check the first real dispatch; the route decision itself is settled, subject to supported provider/account use. Confirm Antigravity account-use authorization before delegation; do not alter fleet configuration implicitly.
-3. Check installed OpenCode Code Mode and automation availability read-only; no new plugin or scheduled job is required.
+2. Gemini lanes already reference `opencode-delegate` with the `gemini-cli` provider. That provider runs Gemini
+   CLI's independent YOLO loop; OpenCode per-tool approvals do not govern it. Confirm applicable Gemini CLI
+   terms, account entitlements and corporate data-use approval before project use; verify the exact route when authorized.
+3. Antigravity permits supported use of its unmodified harness, including headless, tool/subagent and ACP
+   routes. No Antigravity lane or `agy` executable on PATH was found. Resolve account/model availability and
+   corporate data-use authority before first use. Track the upstream ACP references in the research record.
 4. Collect new friction in [friction-log.md](friction-log.md) and review it after a few real tickets.
 
 ## Deferred
 
 - General native-worker routing and new ZadLoop integration code. Current CLI routing and the profile's bounded
   recovery stay as they are.
+- Desktop OpenCode 2.4.4 exposes Code Mode, automation and MCP skill support; PATH CLI 2.3.2 is a separate
+  relay surface. Revisit MCP distribution or automation only for a concrete benefit and approved trust boundary.
 - Publishing the Gemini overlay upstream (needs owner scope).
 - A standalone installer and secret-free fleet/lane export examples.
 - Research dispositions and revisit conditions: [December workflow research](records/workflow-research-reconciliation-2026-12.md).

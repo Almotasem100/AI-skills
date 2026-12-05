@@ -6,7 +6,7 @@
 | Base commit | `95a54f2e366aafa0c2fd5fb7ee7e9c18e6779bee` (upstream commit dated 2026-11-24) |
 | Copied | 2026-12-04, whole repository via `git archive` (no `.git`) |
 | Owner | My tech lead. Approved for my use, modification and keeping. |
-| Local changes | **None.** |
+| Local changes | `test-guard` requires exact assertions for behavior-bearing values; incidental stub arguments may use broad matchers. |
 | Installed subset | `clean-code-guard`, `test-guard`, `docs-guard` |
 
 ## Reviewed before copying (2026-09-25)
@@ -27,3 +27,4 @@ MC/DC row-selection guidance. No local changes were made.
 
 ## Taking an upstream update
 As in `delegate-skills/UPSTREAM.md`, with base `95a54f2e`.
+Reapply `local-changes.patch` with `git apply --unidiff-zero` in a disposable upstream copy.

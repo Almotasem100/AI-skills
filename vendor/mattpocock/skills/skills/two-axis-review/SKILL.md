@@ -12,7 +12,7 @@ Two-axis review of the changes since a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+<!-- LOCAL CHANGE: use the caller's approved spec and existing project tracker instructions. -->
 
 ## Process
 
@@ -22,14 +22,16 @@ Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main
 
 The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git ls-files --others --exclude-standard`). List the commits with `git log <fixed-point>..HEAD --oneline`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`). Stop for an empty
+change only if both the tracked diff and the eligible untracked list are empty. Both reviewers must inspect
+the contents of relevant untracked files.
 
 ### 2. Identify the spec source
 
 Look for the originating spec, in this order:
 
-1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched via the workflow in the tracker doc.
-2. A path the user passed as an argument.
+1. The caller's explicitly approved specification (for example a path, approved revision, or ticket).
+2. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), using the project's authorized tracker workflow.
 3. A spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 

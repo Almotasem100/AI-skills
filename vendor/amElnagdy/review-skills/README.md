@@ -143,9 +143,10 @@ node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number>             # post
 `review-pr.mjs --help` lists the flags: `--local` to review the working tree with no forge, `--main` /
 `--debate` to override the lanes for one run, `--contested post|drop`, `--min-confidence`, `--timeout`
 (default 30 minutes per reviewer), `--force` to post again on the same head, `--keep` to leave the
-temporary worktree or snapshot clone. Every run leaves its briefs, raw model output, and the three JSON
-documents under `~/.cache/debate-review/<owner>__<repo>/<N>/<head>/` so a surprising review can be
-traced back to the pass that produced it.
+temporary worktree or snapshot clone. Every run leaves its briefs, relay output and review documents in
+its own `attempt-*` subdirectory (LOCAL CHANGE). `--local` and `--dry-run` still send briefs to the
+reviewers and retain them. See the [skill instructions](skills/debate-review/SKILL.md#artifacts) for paths
+and explicit Azure publication retries.
 
 ## How this relates to the sibling repos
 

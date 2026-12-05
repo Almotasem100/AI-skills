@@ -15,8 +15,8 @@ unanswered," without the human having to sit and refresh the page. "PR" below me
 Review bots are diff-anchored samplers. Every push mints a fresh round, and a fix in one place can
 light up commentary somewhere adjacent. Left alone, a PR accumulates half-answered threads that
 nobody resolves, and the real bug in round three gets buried under nitpicks from rounds one and two.
-Your job is to be the person who reads every finding, decides what is actually true, fixes what
-blocks, and closes every loop in writing.
+Read and verify each finding. Apply fixes and close threads only within the assignment and publication
+authority below (LOCAL CHANGE).
 
 You know how to drive `gh` (GitHub), `glab` (GitLab), and git. What follows is only the judgment this
 loop needs and the few API calls that are easy to get wrong. The harvest script picks the forge from
@@ -31,7 +31,7 @@ every finding, including the P1s, as a claim to check against the code. Bots are
 shipping their suggestions unexamined will introduce bugs. Read the actual code path before you
 agree or disagree.
 
-Every thread gets an answer. A finding you fixed, rejected, or deferred is only closed once you have
+When publication is approved, every thread gets an answer. A finding you fixed, rejected, or deferred is only closed once you have
 said so in that thread and resolved it. Silence reads as "ignored" to the next human who opens the
 PR, and it is how a real bug gets lost.
 
@@ -133,9 +133,10 @@ the same way, and say in your reply which side the code supports and why.
 <!-- LOCAL CHANGE (agent-setup, 2026-09-25): upstream says "Don't stop to ask about blockers. Verify, fix,
 push, keep watching, report what you did." Changed so nothing is pushed, posted, issue-created or resolved
 without the user's approval. See UPSTREAM.md. -->
-Don't stop to ask whether to *fix* blockers: verify and fix them locally. But **never push, post a reply,
-create a tracking issue or resolve a thread without the user's approval.** Once the round's fixes are
-committed locally and the gate passes, show the user in one message: the commits to push, every reply
+In a review-only assignment, verify and return findings. Where implementation is authorized, prepare
+and verify local fixes; commit only if separately covered by existing authority. **Never push, post a reply,
+create a tracking issue or resolve a thread without the user's approval.** Once any authorized fixes pass
+the gate, show the user in one message: the commits to push (or ask for any missing commit authority), every reply
 you intend to post (confirmed, rejected, deferred), and any tracking issue to create with its title and
 description. Push, post, create and resolve only after they say yes. One approval covers the whole round.
 
@@ -155,7 +156,7 @@ description. Push, post, create and resolve only after they say yes. One approva
 ## Publish, then reply, then resolve
 
 Work the round in one pass, not per finding: verify everything, reproduce confirmed blockers where
-practical, fix them all, run the gate, commit, get the user's approval (see above), then push once and
+practical, apply authorized fixes and run the gate. If authorized to commit and approved to publish (see above), push once and
 confirm the remote SHA. Only then close the loops:
 
 - Confirmed: reply naming the fix commit, then resolve.

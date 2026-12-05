@@ -54,9 +54,14 @@ Synced `49dd158d..5863806d`. In the skills used here, the only changes are one s
 `grill-with-docs`, `domain-modeling` and `handoff` are unchanged. The pinned skills move to the same commit.
 `local-changes.patch` needed only its base blob hash updated; it applies cleanly to the new base.
 
+## LOCAL CHANGE — two-axis input handling
+
+The approved specification takes precedence over inferred references. Review untracked-only changes and inspect
+relevant untracked contents in both axes. Use the existing project's tracker instructions when discovery is needed.
+
 ## Taking an upstream update
 1. Clone upstream outside this repo and read what changed in `skills/engineering/code-review/` since the base.
-2. Copy the fresh `code-review` folder contents into `skills/two-axis-review/`, then apply the local rename patch
+2. Copy the fresh `code-review` folder contents into `skills/two-axis-review/`, then apply the local patch
    on a disposable copy:
    `git -C vendor/mattpocock/skills -c core.autocrlf=true apply --unidiff-zero local-changes.patch`.
 3. Record the new base commit here and in `manifest.md`; keep the five source-installed Pocock skills at their

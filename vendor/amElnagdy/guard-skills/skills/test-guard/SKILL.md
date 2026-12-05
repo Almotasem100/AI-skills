@@ -50,7 +50,8 @@ Mock only at system boundaries: network and HTTP calls, LLM APIs, databases, fil
 
 When you mock a boundary, assert what the caller *does with the response*, not that the mock received specific arguments.
 
-When the outgoing call *is* the behavior (the amount sent to the payment API, the row written to the database), assert it with the real values the test built. Never use a match-anything matcher (`mock.ANY`, `expect.anything()`, `expect.any(Object)`, Mockito `any()`, `$this->anything()`) in a stub or a call assertion: it passes when the code sends the wrong value. A bare "was called" check (`assert_called()`, `toHaveBeenCalled()`) has the same blind spot when it is the only check on that call.
+<!-- LOCAL CHANGE: exact matching applies to behavior-bearing values. -->
+When the outgoing call *is* the behavior (the amount sent to the payment API, the row written to the database), assert the behavior-bearing values the test built. Broad matchers in stubs are fine for incidental arguments when the observable effect is independently asserted. A bare "was called" check (`assert_called()`, `toHaveBeenCalled()`) is insufficient when the arguments determine the effect.
 
 ### Rule 3: One scenario per test, data-driven for variants
 If two or more tests share identical setup and differ only in input/output values, merge them into one data-driven test (`@pytest.mark.parametrize`, PHPUnit `#[DataProvider]`, Jest `test.each`).

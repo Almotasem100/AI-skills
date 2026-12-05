@@ -6,7 +6,7 @@
 // and values that differ only in type (the string "42" vs the number 42) are reported in their own group.
 //
 // A recording is either the raw JSON response, or an envelope {"meta": {...}, "response": <json>}
-// (the envelope's meta, e.g. endpoint, inputs, version, date, is printed but not compared).
+// (HTTP status is compared; other metadata is printed for context).
 //
 // Usage: node compare.mjs <reference.json> <candidate.json> [--config <rules.json>] [--json]
 // Rules file (all optional):
@@ -27,7 +27,7 @@ function parseArgs(argv) {
   const o = { files: [], config: null, json: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--help") { console.log(USAGE); process.exit(0); }
-  else if (argv[i] === "--config") o.config = argv[++i];
+    else if (argv[i] === "--config") o.config = argv[++i];
     else if (argv[i] === "--json") o.json = true;
     else if (argv[i].startsWith("--")) fail(`unknown option ${argv[i]}`);
     else o.files.push(argv[i]);
@@ -37,11 +37,34 @@ function parseArgs(argv) {
 }
 
 function load(file) {
+  let text;
   let data;
-  try { data = JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, "")); }
+  try {
+    text = readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+    data = JSON.parse(text);
+  }
   catch (e) { fail(`cannot read JSON from ${file}: ${e.message}`); }
+  // Scan validated JSON, skipping quoted strings. Compare decimal spellings before rounding can hide a difference.
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/gs)) {
+    if (token.startsWith('"')) continue;
+    const value = Number(token);
+    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
+        decimalForm(token) !== decimalForm(String(value))) {
+      fail(`cannot compare ${file}: unsupported numeric precision`);
+    }
+  }
   const isEnvelope = data && typeof data === "object" && !Array.isArray(data) && "response" in data && "meta" in data;
-  return isEnvelope ? { meta: data.meta, body: data.response } : { meta: null, body: data };
+  return isEnvelope ? { isEnvelope, meta: data.meta, body: data.response } : { isEnvelope, meta: null, body: data };
+}
+
+function decimalForm(token) {
+  const [mantissa, exponent = "0"] = token.toLowerCase().split("e");
+  const [integer, fraction = ""] = mantissa.replace(/^-/, "").split(".");
+  const digits = (integer + fraction).replace(/^0+/, "");
+  if (!digits) return "0";
+  const significant = digits.replace(/0+$/, "");
+  const scale = Number(exponent) - fraction.length + digits.length - significant.length;
+  return `${mantissa.startsWith("-") ? "-" : ""}${significant}e${scale}`;
 }
 
 // ---- paths -------------------------------------------------------------------------------------------
@@ -79,13 +102,32 @@ function applyRenames(body, renames, notes) {
 
 // ---- diff ----------------------------------------------------------------------------------------------
 const kind = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
-const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+const applies = (patterns, path) => patterns.some(pattern => matches(pattern, path) || matches(pattern, stripIndexes(path)));
+const compareKeys = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+function orderingKey(value, rules, path) {
+  if (applies(rules.ignore, path)) return null;
+  if (Array.isArray(value)) {
+    const unordered = applies(rules.unordered, path);
+    const keys = value.map((item, i) => orderingKey(item, rules, unordered ? `${path}[*]` : join(path, i)));
+    if (unordered) keys.sort((a, b) => compareKeys(JSON.stringify(a), JSON.stringify(b)));
+    return keys;
+  }
+  if (kind(value) === "object") {
+    return Object.fromEntries(Object.keys(value).sort()
+      .filter(key => !applies(rules.ignore, join(path, key)))
+      .map(key => [key, orderingKey(value[key], rules, join(path, key))]));
+  }
+  return value;
+}
+
+function orderItems(items, rules, path) {
+  return items.map(item => ({ item, key: JSON.stringify(orderingKey(item, rules, `${path}[*]`)) }))
+    .sort((a, b) => compareKeys(a.key, b.key)).map(({ item }) => item);
+}
 
 function diff(a, b, rules, path, out) {
-  if (rules.ignore.some((pat) => matches(pat, path) || matches(pat, stripIndexes(path)))) {
-    if (path) out.ignored.add(stripIndexes(path));
-    return;
-  }
+  if (isIgnored(path, rules, out)) return;
   const ka = kind(a), kb = kind(b);
   if (ka !== kb) {
     const numStr = (x, y) => typeof x === "string" && typeof y === "number" && x.trim() !== "" && Number(x) === y;
@@ -96,18 +138,17 @@ function diff(a, b, rules, path, out) {
   if (ka === "object") {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const p = join(path, k);
-      if (!(k in b)) { if (!isIgnored(p, rules, out)) out.missing.push({ path: p, reference: a[k] }); }
-      else if (!(k in a)) { if (!isIgnored(p, rules, out)) out.added.push({ path: p, candidate: b[k] }); }
+      if (!Object.hasOwn(b, k)) { if (!isIgnored(p, rules, out)) out.missing.push({ path: p, reference: a[k] }); }
+      else if (!Object.hasOwn(a, k)) { if (!isIgnored(p, rules, out)) out.added.push({ path: p, candidate: b[k] }); }
       else diff(a[k], b[k], rules, p, out);
     }
     return;
   }
   if (ka === "array") {
-    if (rules.unordered.some((pat) => matches(pat, path) || matches(pat, stripIndexes(path)))) {
-      const sa = [...a].sort((x, y) => canon(x).localeCompare(canon(y)));
-      const sb = [...b].sort((x, y) => canon(x).localeCompare(canon(y)));
+    if (applies(rules.unordered, path)) {
+      a = orderItems(a, rules, path);
+      b = orderItems(b, rules, path);
       out.notes.add(`${stripIndexes(path) || "(root)"}: compared as unordered`);
-      a = sa; b = sb;
     }
     if (a.length !== b.length) out.changed.push({ path: `${path}.length`, reference: a.length, candidate: b.length });
     for (let i = 0; i < Math.min(a.length, b.length); i++) diff(a[i], b[i], rules, join(path, i), out);
@@ -116,8 +157,8 @@ function diff(a, b, rules, path, out) {
   if (a !== b) out.changed.push({ path, reference: a, candidate: b });
 }
 function isIgnored(p, rules, out) {
-  const hit = rules.ignore.some((pat) => matches(pat, p) || matches(pat, stripIndexes(p)));
-  if (hit) out.ignored.add(stripIndexes(p));
+  const hit = applies(rules.ignore, p);
+  if (hit && p) out.ignored.add(stripIndexes(p));
   return hit;
 }
 
@@ -132,6 +173,15 @@ const ref = load(opts.files[0]), cand = load(opts.files[1]);
 const renameNotes = [];
 applyRenames(ref.body, rules.rename, renameNotes);
 const out = { changed: [], missing: [], added: [], typeOnly: [], ignored: new Set(), notes: new Set(renameNotes) };
+if (ref.isEnvelope || cand.isEnvelope) {
+  const validStatus = status => Number.isInteger(status) && status >= 100 && status <= 599;
+  if (!validStatus(ref.meta?.status) || !validStatus(cand.meta?.status)) {
+    fail("recording comparison requires valid HTTP status metadata on both inputs; use two raw bodies for body-only comparison");
+  }
+  if (ref.meta.status !== cand.meta.status) {
+    out.changed.push({ path: "meta.status", reference: ref.meta.status, candidate: cand.meta.status });
+  }
+}
 diff(ref.body, cand.body, rules, "", out);
 
 const total = out.changed.length + out.missing.length + out.added.length + out.typeOnly.length;

@@ -6,6 +6,8 @@ one fenced ```json block matching `debate-review.debate.v1` and nothing after it
 ## Input
 - Repository checked out at the PR head. Base: `{{BASE}}`. Head: `{{HEAD}}`.
 - Diff: `git diff {{BASE}}...{{HEAD}}`.
+- Specification evidence (LOCAL CHANGE; verify Spec findings against this source, and disclose missing coverage):
+{{SPEC}}
 - Findings under review:
 {{FINDINGS_JSON}}
 

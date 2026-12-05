@@ -65,6 +65,11 @@ deletion only, no network; it refuses to run on the protected (real) tree and do
 `--check` only warns when such config exists in the real tree.
 
 ## Taking an upstream update
+
+The stabilization patch marks local publication retry/input binding, attempt-specific evidence and workstation
+publication locking, full Spec handoff, and permission/assignment boundaries. The offline publication fixture
+exercises the actual CLI without a forge or reviewer process.
+
 As in `delegate-skills/UPSTREAM.md`, with base `d86102bd`. After syncing a fresh upstream snapshot, re-apply
 the complete local patch from the AI-skills checkout root:
 `git -C vendor/amElnagdy/review-skills -c core.autocrlf=true apply --3way --unidiff-zero local-changes.patch`.

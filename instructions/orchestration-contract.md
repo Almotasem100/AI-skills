@@ -73,7 +73,7 @@ Reuse existing project artifacts. These are distinct purposes, not mandatory sep
 | --- | --- |
 | Intake (`task-context` when useful) | Optional intake-first working record of original sources, approved scope, Q&A/decisions and open questions. Sourced observations stay leads, not a chosen solution; later synthesis may extend the same record when continuity needs it. |
 | Design and plan | Intended behavior, technical approach and execution blueprint for their audiences; do not copy whole upstream documents. |
-| Review evidence | Concise Markdown record of substantive review findings, attributed author responses/dispositions and rechecks. The caller saves returned findings when the reviewer cannot write. |
+| Review evidence | Concise Markdown record of substantive review findings, attributed author responses/dispositions, rechecks and supported reviewer continuation handles. The caller saves returned findings when the reviewer cannot write. |
 | Scratchpad / working state | Current objective/item, stage, completed work, decisions, blockers, verification state and next action, with links to detailed artifacts. |
 
 - Original sources stay authoritative. Add a document only for a distinct audience, a required deliverable or a
@@ -154,6 +154,8 @@ and record the reason and review disposition.
   and known open questions, without persuasive author framing. For an initial assessment, use a fresh context where
   supported and withhold parent transcripts, private reasoning and earlier verdicts; record when freshness is
   unverified. Required project rules still apply, and fresh context does not imply filesystem isolation. Focused rechecks may reuse the same reviewer.
+- Identify the authoritative specification and ensure each participant assessing requirements has authorized access
+  to the relevant evidence. Disclose any excerpt or access limit that narrows coverage.
 - Accept a required review only from a completed result that inspected its required inputs. A failed or missing
   reviewer, or an unreadable source, leaves the review incomplete. Check available completion/read evidence and keep
   observed traces apart from reported reads; missing traces alone neither prove failure nor justify changing host
@@ -276,6 +278,8 @@ When a project uses delivery slices:
   full check after the last relevant edit; earlier targeted checks may resolve a concrete uncertainty. A cosmetic edit does not justify unrelated full-suite or API-regression runs.
 - After a correction, recheck affected behavior; broaden only for new risk, failures or a project gate. Reuse current
   evidence instead of repeating a check because another participant received it.
+- When a confirmed defect reflects a repeatable pattern, inspect other relevant instances within the affected scope.
+  Disposition confirmed defects even when the check that found them was optional.
 - Preserve existing line endings and formatting outside the change; investigate unexpected diff churn.
 - For an intermittent check, keep the failed attempts, investigate, and use bounded repeat runs targeted at that
   failure. Report run counts, failures/skips and remaining uncertainty; a later green run does not erase a failure.

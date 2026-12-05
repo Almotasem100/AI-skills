@@ -39,7 +39,8 @@ export function resolveRole(role, { explicit, lane, cwd }) {
   if (!entry) {
     throw new Error(`lane "${lane}" is not configured. Run delegate-setup, or pass --${role} <implementer>`);
   }
-  return { implementer: entry.implementer, lane };
+  // LOCAL CHANGE: retain effective fleet dials as part of the saved review identity.
+  return { implementer: entry.implementer, lane, model: entry.model, effort: entry.effort, variant: entry.variant };
 }
 
 // ---------- read-only capability ----------
@@ -76,7 +77,8 @@ export function dispatch({ role, who, brief, cwd, outDir, timeout }) {
   const args = [relay, '--brief', briefPath, '--cd', cwd, '--read-only', '--out-dir', dir, '--timeout', timeout];
   if (who.lane) args.push('--lane', who.lane);
 
-  log(`${role}: ${who.implementer}${who.lane ? ` (lane ${who.lane})` : ''} …`);
+  // LOCAL CHANGE: relay capability discovery is not effective isolation verification.
+  log(`${role}: ${who.implementer}${who.lane ? ` (lane ${who.lane})` : ''} (requested read-only; enforcement depends on route) …`);
   const started = Date.now();
   const proc = spawnSync('node', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
   const seconds = Math.round((Date.now() - started) / 1000);
@@ -94,7 +96,7 @@ export function dispatch({ role, who, brief, cwd, outDir, timeout }) {
   }
 
   log(`${role}: done in ${seconds}s`);
-  return { text: result.finalMessage || '', seconds };
+  return { text: result.finalMessage || '', seconds, sessionId: result.sessionId ?? undefined };
 }
 
 // ---------- parse the answer ----------

@@ -1,5 +1,5 @@
 diff --git a/skills/two-axis-review/SKILL.md b/skills/two-axis-review/SKILL.md
-index 6a5906e..1bee889 100644
+index 6a5906e..a86a6d5 100644
 --- a/skills/two-axis-review/SKILL.md
 +++ b/skills/two-axis-review/SKILL.md
 @@ -2 +2 @@
@@ -8,11 +8,16 @@ index 6a5906e..1bee889 100644
 @@ -5,0 +6,2 @@ description: "Review the changes since a fixed point (commit, branch, tag, or me
 +<!-- LOCAL CHANGE (agent-setup, 2026-09-25): renamed from `code-review`, which clashes with Claude Code's built-in `code-review` skill. See vendor/mattpocock/skills/UPSTREAM.md. -->
 +
-diff --git a/skills/two-axis-review/agents/openai.yaml b/skills/two-axis-review/agents/openai.yaml
-index 9076774..f3a1cbb 100644
---- a/skills/two-axis-review/agents/openai.yaml
-+++ b/skills/two-axis-review/agents/openai.yaml
-@@ -2 +2,2 @@ interface:
--  display_name: "Code Review"
-+  # LOCAL CHANGE: renamed to avoid Claude Code built-in skill collision.
-+  display_name: "Two-Axis Review"
+@@ -13 +15 @@ Both axes run as **parallel sub-agents** so they don't pollute each other's cont
+-The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
++<!-- LOCAL CHANGE: use the caller's approved spec and existing project tracker instructions. -->
+@@ -23 +25,3 @@ The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git
+-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
++Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`). Stop for an empty
++change only if both the tracked diff and the eligible untracked list are empty. Both reviewers must inspect
++the contents of relevant untracked files.
+@@ -29,2 +33,2 @@ Look for the originating spec, in this order:
+-1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched via the workflow in the tracker doc.
+-2. A path the user passed as an argument.
++1. The caller's explicitly approved specification (for example a path, approved revision, or ticket).
++2. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), using the project's authorized tracker workflow.

@@ -10,14 +10,14 @@ This is a decision record, not runtime policy or authority to install, publish, 
 | IMP-01 migration parity | Retain existing differential verification and HDC B9 procedure; real endpoint recordings remain unverified. Exercise on a relevant authorized migration. |
 | IMP-02 deterministic checks | Extend the existing owning checker/test when a concrete recurring failure warrants it; no universal checker. |
 | IMP-03 verification signals | Preserve comparable failed-case evidence in the shared contract. |
-| IMP-04 Code Mode | Prefer documented native OpenCode capability; confirm installed-version availability. No custom plugin. |
-| IMP-05 Skills over MCP | Defer distribution migration until portable client support and a concrete benefit justify new infrastructure. |
-| IMP-06 PR stewardship | Investigate native OpenCode automation availability without installing or scheduling anything. Future work needs actionable event filtering, session ownership, bounded recovery and existing publication approvals. |
+| IMP-04 Code Mode | Available in the current Desktop host; prefer native capability. No custom plugin. CLI relay equivalence is unverified. |
+| IMP-05 Skills over MCP | Desktop supports it. Defer distribution migration until a concrete benefit warrants adding a trusted source of instructions. |
+| IMP-06 PR stewardship | Desktop exposes automation, including Code Mode actions. Revisit only with actionable events, session ownership, bounded recovery and existing publication approvals. |
 | IMP-07 MCP/ACP delegation | Defer custom bridge until supported host interfaces, correlation, permissions, cancellation and account-use requirements are proven. |
 | IMP-08 Claude desktop artifacts | Optional personal utility; no workflow integration. |
 | IMP-09 OpenCode Rune | Defer migration; compare provider, skill and desktop-extension compatibility only when a separate evaluation is worthwhile. |
 | IMP-10 Gemini API CLI | Optional utility with official companion skill; establish API cost, authentication and permitted data scope before use. |
-| IMP-11 Antigravity | T3 Code and community ACP plugin are technical references, not authorization to use consumer subscriptions for orchestration. Confirm applicable account/use terms before delegation; no fleet edits. |
+| IMP-11 Antigravity | Current official terms permit supported use of the unmodified harness through headless, tool/subagent and ACP interfaces. No route activation; confirm the account/model and corporate data policy before project use. |
 | IMP-12 multimodal tool results | Prefer supported direct provider/host capability; attachment input is not tool-result continuation. |
 | IMP-13 execution efficiency | Clarify required versus optional verification and stopping inconclusive checks in the shared contract. Retain required review, project gates and owner authority. |
 
@@ -25,10 +25,56 @@ Research pointers: [Anthropic migration](https://www.anthropic.com/research/migr
 
 ## Historical work
 
-Previous inventory and source comparisons establish that the old friction-log observations are preserved in the reviewed historical records; HDC frontend guidance is superseded by current conventions; dashboard stages and their integration are deliberately parked, Gemini Doctor is deferred, and research branches are retained as evidence. Historical portable-workflow and V3 branches overlap the current contract; do not merge them wholesale. Some unique historical deltas have not been individually reconciled, including an inaccessible HDC comparison and local preservation/stash details beyond the reported inspection. Retain those refs; no deletion, stash application or historical merge is authorized by this record.
+Previous inventory and source comparisons establish that the old friction-log observations are preserved in the reviewed historical records; HDC frontend guidance is superseded by current conventions; dashboard stages and their integration are deliberately parked, Gemini Doctor is deferred, and research branches are retained as evidence. HDC `origin/fix/v3-workflow-boundary` (`998070a`) is semantically contained: the merge-base diff affects only README rule 8 and the reading-scope line; both authorities are present on HDC master (`011c07f`, rule 8 and “Reading scope”). Preserve the ref. Other historical portable-workflow deltas were sampled rather than exhaustively reconciled.
+
+## Provider and host evidence — 2026-12-05
+
+- The [Antigravity terms §6](https://antigravity.google/terms) and [official FAQ](https://antigravity.google/docs/faq)
+  permit supported interfaces on the unmodified runtime, including `agy -p` as a tool/subagent and ACP as a UI bridge.
+  They prohibit external credential reuse, runtime bypass, raw model proxying and pooling or resale of entitlements.
+  Section 5 addresses interaction review and use; opting out of improvement does not eliminate service processing.
+  Managed accounts may have separate administrator terms. Account type, model entitlement, usage and corporate
+  approval remain unverified; a subscription or privacy setting alone does not authorize customer-code transfer.
+- [Gemini CLI terms and privacy](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md)
+  separately prohibit direct third-party access to its backing service and depend on the sign-in method. The
+  OpenCode plugin invokes the unmodified Gemini CLI; don't infer wrapper authorization from Antigravity terms.
+- Observed `OpenCode.exe` 2.4.4 and PATH `opencode --version` 2.3.2. Code Mode and automation listing were available
+  in the active host. The inspected location returned zero MCP servers and zero MCP-sourced skills; this does not
+  inventory other locations. [OpenCode 2.4.4 release notes](https://github.com/anomalyco/opencode/releases/tag/v2.4.4)
+  say versioned MCP skills run without asking by default. With no connected source here, no approval prompt or
+  activation was exercised. Host-native permission, theme and compatibility behavior remains unverified.
+- The global fleet references `opencode-delegate` → PATH OpenCode → `gemini-cli/gemini-3.8-flash` for API regression
+  and functional docs, with `gemini-cli/gemini-3.1-pro-preview` in a default lane. The
+  [provider](https://github.com/Almotasem100/AI-plugins/tree/d5c772eeef812b5335eba9856b095fdea5e4f3fd/opencode-gemini-cli-provider)
+  launches its own Gemini CLI YOLO loop, without host per-tool approval or a native tool-result bridge.
+  Configuration is not proof of actual dispatch, permission equivalence or entitlement. No fleet entries used
+  `agy` in the inspected configs; `Get-Command agy` found no executable on PATH.
+- Watch OpenCode [#65489](https://github.com/anomalyco/opencode/pull/65489) (Antigravity ACP provider)
+  and [#68406](https://github.com/anomalyco/opencode/pull/68406) (ACP turn backend). They are upstream
+  proposals, not installed capabilities or proof of external-agent isolation.
 
 ## Maintenance evidence
 
 The upstream integration was merged and the owner-provided local report confirms 14 refreshed folders, installed-file parity and discovery-name checks, unchanged fleet/pins and retained backups. The full delegate matrix, exact review-suite baseline equivalence, independent focused rechecks and native host behavior remain unverified; these were accepted limitations, not passing tests.
 
-The three contract refinements are a bounded instruction-only change. Local root tests and refresh remain to be performed on the resulting revision. Evaluate effectiveness on real work rather than introducing another benchmark or permanent process layer.
+The candidate retains the three verification-efficiency refinements. Stabilization adds disposition for genuine
+defects found by optional checks, targeted sibling-pattern inspection and review continuation handles. The existing
+plan-review and plan-debate instructions already require relevant original-source access; no skill edits are needed.
+
+Comparator output still contains values and metadata. Shape-only output is deferred: a useful confidentiality
+boundary would need an explicit policy for data-bearing keys and paths, filenames, parse diagnostics and metadata,
+not just omitted value fields. No comparison output is treated as safe for external transfer by default.
+
+## Stabilization evidence
+
+- Original review continuation handles: architecture `ses_db928d653ffegxldcq45mDZLnj`, implementation
+  `ses_db928d650ffeAeaoZaE1IgV5NZ`, independent research `ses_db92a1d3affeV2dpwUdL9BKWjK`.
+  The technical reviews covered the three pinned masters and the pending patch; the independent research review
+  also ran the pending AI-skills root suite (51 passing).
+- Trigger and control for efficiency policy: an optional local comparison that finds a real status mismatch
+  creates a finding; an optional probe that is unavailable and finds no defect does not add an acceptance gate.
+  If a required check is unavailable, acceptance stays pending. Apply a sibling check when a confirmed pattern is
+  capable of recurring within the affected boundary, rather than after a unique typo.
+- Comparator proof on synthetic inputs: unfixed exited successfully for status mismatch, missing status and
+  unsafe numbers, and incorrectly failed reordered items with ignored volatile fields. All six focused cases
+  pass after correction, including the raw-JSON and duplicate-element controls. No HDC endpoints were called.

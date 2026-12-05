@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { parseTarget, parseOrigin, cloneUrl, gitAuth, fetchPR, alreadyReviewed, fetchSpec, postReview } from '../skills/debate-review/scripts/lib/forge.mjs';
 import { diffLineMap, anchor } from '../skills/debate-review/scripts/lib/diff.mjs';
 import { extractJson, expectSchema, dispatch } from '../skills/debate-review/scripts/lib/dispatch.mjs';
-import { makeWorktree } from '../skills/debate-review/scripts/review-pr.mjs';
+import { makeWorktree, withPublicationLock } from '../skills/debate-review/scripts/review-pr.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -322,88 +323,110 @@ test('review-pr: Azure repo-dir rejects a same-named GitLab clone', () => {
   }
 });
 
-test('review-pr: Azure resumes an interrupted post from the saved payload', () => {
+// LOCAL CHANGE: test the CLI against portable offline forge/relay fixtures.
+function publicationFixture(t) {
   const script = path.join(ROOT, 'skills/debate-review/scripts/review-pr.mjs');
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-resume-repo-'));
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-resume-out-'));
-  const forceOut = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-force-out-'));
-  const log = path.join(out, 'posted.ndjson');
-  const gitLog = path.join(out, 'git.ndjson');
-  const forceGitLog = path.join(forceOut, 'git.ndjson');
-  const target = { host: 'azure', origin: 'dev.azure.com', org: 'wscegy', project: 'Kultura', owner: 'wscegy/Kultura', repo: 'kultura-mobile', number: 1845 };
-  const head = '49793f1fec6cd58262e25752b79be791c68eb474';
-  const savedRun = {
-    schema: 'debate-review.run.v1',
-    printOnly: false,
-    force: true,
-    postAttempt: 'forced-test',
-    target,
-    pr: { head },
-    posted: {
-      body: `<!-- debate-review head=${head} main=claude -->\nsummary`,
-      comments: [{ path: 'lib/a.dart', line: 12, claim: 'one', body: '<!-- debate-review:F1 status=agreed -->\none' }],
-    },
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-publication-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const out = path.join(home, 'evidence');
+  const log = path.join(home, 'posted.ndjson');
+  const skills = path.join(home, 'skills');
+  fs.mkdirSync(path.join(skills, 'fixture-delegate', 'scripts'), { recursive: true });
+  fs.writeFileSync(path.join(skills, 'fixture-delegate', 'scripts', 'relay.mjs'), '');
+  const source = path.join(home, 'spec.md');
+  const spec = `${'fixture requirement\n'.repeat(520)}tail requirement {{FINDINGS_JSON}}`;
+  fs.writeFileSync(source, spec);
+  const args = ['--require', path.join(ROOT, 'test/fixtures/publication-stub.cjs'), script,
+    'https://dev.azure.com/wscegy/Kultura/_git/kultura-mobile/pullrequest/1845',
+    '--repo-dir', home, '--out-dir', out, '--main', 'fixture', '--debate', 'fixture', '--spec', source];
+  const env = { ...process.env, HOME: home, USERPROFILE: home, DELEGATE_SKILLS_DIR: skills, FIXTURE_LOG: log };
+  return {
+    home, out, source, spec,
+    run: (extra = [], overrides = {}) => spawnSync(process.execPath, [...args, ...extra], {
+      encoding: 'utf8', env: { ...env, ...overrides },
+    }),
+    dryRun: () => promisify(execFile)(process.execPath, [...args, '--dry-run'], { env }),
+    posted: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [],
   };
-  fs.writeFileSync(path.join(out, 'run.json'), JSON.stringify(savedRun));
-  fs.writeFileSync(path.join(forceOut, 'run.json'), JSON.stringify(savedRun));
-  const bins = [path.join(ROOT, 'test/fixtures/azure-git/bin'), path.join(ROOT, 'test/fixtures/azure/bin')];
-  const env = {
-    ...process.env,
-    PATH: `${bins.join(':')}:${process.env.PATH}`,
-    FIXTURES: path.join(ROOT, 'test/fixtures'),
-    AZ_LOG: log,
-    FAKE_GIT_LOG: gitLog,
-    FAKE_GIT_MISSING_HEAD: '1',
-  };
-  try {
-    const url = 'https://dev.azure.com/wscegy/Kultura/_git/kultura-mobile/pullrequest/1845';
-    const forced = spawnSync('node', [script, url, '--repo-dir', repo, '--out-dir', forceOut, '--force'], {
-      encoding: 'utf8', env: { ...env, FAKE_GIT_LOG: forceGitLog },
-    });
-    assert.equal(forced.status, 1);
-    assert.doesNotMatch(forced.stderr, /resumed/);
-    const forceGitCalls = fs.readFileSync(forceGitLog, 'utf8');
-    assert.match(forceGitCalls, / fetch /);
-    assert.doesNotMatch(forceGitCalls, /--config-env=.*(?:cat-file|worktree|diff|log)/);
+}
 
-    const args = [script, url, '--repo-dir', repo, '--out-dir', out];
-    const failed = spawnSync('node', args, { encoding: 'utf8', env: { ...env, AZ_FAIL_POST: '1' } });
-    assert.equal(failed.status, 1);
-    assert.ok(JSON.parse(fs.readFileSync(path.join(out, 'run.json'))).posted);
-
-    const result = spawnSync('node', args, { encoding: 'utf8', env });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /resumed 1 saved inline comment/);
-    const posted = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-    assert.equal(posted.length, 1);                       // existing inline reused; summary completed
-    assert.equal(posted[0].status, 'closed');
-    assert.doesNotMatch(fs.readFileSync(gitLog, 'utf8'), / fetch |worktree/);
-    assert.ok(JSON.parse(fs.readFileSync(path.join(out, 'run.json'))).postResult);
-  } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
-    fs.rmSync(out, { recursive: true, force: true });
-    fs.rmSync(forceOut, { recursive: true, force: true });
+test('review-pr: Azure retry binds the saved payload to revisions, spec and options', t => {
+  const f = publicationFixture(t);
+  const failed = f.run([], { FIXTURE_FAIL: '1' });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /fixture summary failure/);
+  const [attempt] = fs.readdirSync(f.out);
+  const evidence = path.join(f.out, attempt, 'run.json');
+  const original = fs.readFileSync(evidence, 'utf8');
+  const retry = ['--retry-saved', evidence];
+  for (const [args, env, spec] of [
+    [retry, { FIXTURE_BASE: 'a'.repeat(40) }, f.spec],
+    [[...retry, '--contested', 'drop'], {}, f.spec],
+    [retry, {}, `${f.spec}\nchanged requirement`],
+  ]) {
+    fs.writeFileSync(f.source, spec);
+    const result = f.run(args, env);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /incompatible with current review inputs/);
+    assert.equal(f.posted().length, 1);
+  }
+  fs.writeFileSync(f.source, f.spec);
+  const result = f.run(retry);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.posted().map(post => post.status), ['active', 'closed']);
+  assert.equal(fs.readFileSync(evidence, 'utf8'), original);
+  for (const role of ['main', 'debate', 'final']) {
+    assert.ok(fs.readFileSync(path.join(f.out, attempt, role, 'brief.md'), 'utf8').includes(f.spec), role);
+    assert.equal(JSON.parse(original).stages[role].sessionId, `fixture-${role}`);
   }
 });
 
-test('review-pr: a corrupt Azure run log falls back to a normal review', () => {
-  const script = path.join(ROOT, 'skills/debate-review/scripts/review-pr.mjs');
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-corrupt-repo-'));
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-corrupt-out-'));
-  fs.writeFileSync(path.join(out, 'run.json'), '{');
-  const bins = [path.join(ROOT, 'test/fixtures/azure-git/bin'), path.join(ROOT, 'test/fixtures/azure/bin')];
-  const env = { ...process.env, PATH: `${bins.join(':')}:${process.env.PATH}`, FIXTURES: path.join(ROOT, 'test/fixtures') };
-  try {
-    const result = spawnSync('node', [script,
-      'https://dev.azure.com/wscegy/Kultura/_git/kultura-mobile/pullrequest/1845',
-      '--repo-dir', repo, '--out-dir', out], { encoding: 'utf8', env });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /empty diff/);
-    assert.doesNotMatch(result.stderr, /JSON|Unexpected end/);
-  } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
-    fs.rmSync(out, { recursive: true, force: true });
+test('review-pr: publication rechecks eligibility and preserves previous attempt evidence', t => {
+  const f = publicationFixture(t);
+  fs.mkdirSync(f.out);
+  const legacyLog = path.join(f.out, 'run.json');
+  fs.writeFileSync(legacyLog, '{"legacy":true}');
+  const raced = f.run([], { FIXTURE_RACE: '1' });
+  assert.equal(raced.status, 3, raced.stderr);
+  assert.equal(f.posted().length, 0);
+  const next = f.run();
+  assert.equal(next.status, 0, next.stderr);
+  assert.equal(fs.readFileSync(legacyLog, 'utf8'), '{"legacy":true}');
+  assert.equal(fs.readdirSync(f.out).filter(name => name.startsWith('attempt-')).length, 2);
+  assert.deepEqual(fs.readdirSync(path.join(f.home, '.cache', 'debate-review', 'publication-locks')), []);
+});
+
+test('review-pr: simultaneous dry runs retain separate complete attempts', async t => {
+  const f = publicationFixture(t);
+  await Promise.all([f.dryRun(), f.dryRun()]);
+  const attempts = fs.readdirSync(f.out);
+  assert.equal(attempts.length, 2);
+  for (const attempt of attempts) {
+    const directory = path.join(f.out, attempt);
+    const evidence = JSON.parse(fs.readFileSync(path.join(directory, 'run.json'), 'utf8'));
+    assert.equal(evidence.outDir, directory);
+    assert.equal(evidence.stages.final.doc.findings[0].status, 'agreed');
   }
+  assert.deepEqual(f.posted(), []);
+});
+
+test('review-pr: simultaneous publisher is refused and failure releases the lock', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-lock-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const identity = ['forge', 'repo', 42, 'head'];
+  const script = new URL('../skills/debate-review/scripts/review-pr.mjs', import.meta.url);
+  assert.throws(() => withPublicationLock(root, identity, () => {
+    const contender = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { withPublicationLock } from ${JSON.stringify(script.href)};
+      withPublicationLock(${JSON.stringify(root)}, ${JSON.stringify(identity)}, () => console.log('published'));
+    `], { encoding: 'utf8' });
+    assert.equal(contender.status, 1);
+    assert.match(contender.stderr, /publication already in progress/);
+    assert.equal(contender.stdout, '');
+    throw new Error('simulated publication failure');
+  }), /simulated publication failure/);
+  assert.equal(withPublicationLock(root, identity, () => 'published'), 'published');
+  assert.deepEqual(fs.readdirSync(root), []);
 });
 
 test('review-pr: --local removes the snapshot if --out-dir cannot be created', () => {

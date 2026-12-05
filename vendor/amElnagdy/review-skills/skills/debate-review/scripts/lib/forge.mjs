@@ -235,6 +235,7 @@ export function fetchPR(t) {
       baseRef: shortRef(pr.targetRefName),
       baseSha,
       iterationId: iteration?.id,
+      status: pr.status, // LOCAL CHANGE: recheck active Azure PR eligibility before publication.
       // The merge ref carries the head as a parent and exists even for a fork PR; the source branch
       // is the fallback for a PR whose merge could not be computed (conflicts).
       fetchRef: `refs/pull/${t.number}/merge`,
@@ -299,7 +300,8 @@ export function fetchSpec(t, pr, commitsText) {
     }
   }
   if (parts.length === 0) return 'none found, skip the Spec axis';
-  return parts.join('\n\n---\n\n').slice(0, 8000);
+  // LOCAL CHANGE: send the discovered spec without silently truncating requirements.
+  return `Inferred Spec sources (up to two issue references; coverage may be incomplete):\n${parts.join('\n\n---\n\n')}`;
 }
 
 function stripHtml(html) {
@@ -419,7 +421,8 @@ function postGitlab(t, pr, body, comments) {
  */
 function postAzure(t, pr, body, comments) {
   const url = azureRepoApi(t, `/pullRequests/${t.number}/threads`);
-  const existingThreads = !pr.force ? azureRest(url).value || [] : [];
+  // LOCAL CHANGE: attempt-specific markers also make authorized forced retries idempotent.
+  const existingThreads = azureRest(url).value || [];
   const changes = comments.length && pr.iterationId ? azureIterationChanges(t, pr) : [];
   const changeIds = new Map(changes.map(change => [change.item?.path, change.changeTrackingId]));
   const threadIds = [];
