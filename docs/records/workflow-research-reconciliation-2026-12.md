@@ -78,3 +78,16 @@ not just omitted value fields. No comparison output is treated as safe for exter
 - Comparator proof on synthetic inputs: unfixed exited successfully for status mismatch, missing status and
   unsafe numbers, and incorrectly failed reordered items with ignored volatile fields. All six focused cases
   pass after correction, including the raw-JSON and duplicate-element controls. No HDC endpoints were called.
+- The original research reviewer accepted the workflow and comparator and independently reproduced the four
+  baseline failures and six corrected passes. Its B9 fallback guidance finding was corrected. Reviewer A accepted
+  the other workflow fixes and found residual authority bypasses for stopping and re-review triggers; the skill
+  now separates a stop from an explicit push and requires approval for posting either trigger.
+- Reviewer B accepted attempt isolation, spec coverage and stale-input binding, but held publication for two
+  Azure recovery paths. Against `d060c50e`, a fresh run after partial publication incorrectly posted again
+  (exit 0); an exact retry after a lost summary response incorrectly exited 3. Both regressions pass after
+  reconciling partial and completed attempts within the publication lock. The focused offline subset passed
+  9/9. The original reviewers did not inspect these follow-up edits; publication and installed refresh are pending.
+- Windows comparison against `a2093dbc`: `azure: read the pr, spot an existing review, post threads (fake az)`
+  and `review-pr: Azure repo-dir rejects a same-named GitLab clone` both fail on both revisions with
+  `spawnSync az ENOENT`; the shell fixtures cannot start in this host. This compares those two failure identities
+  only; it does not establish equivalence of the full historical review-skills suite.

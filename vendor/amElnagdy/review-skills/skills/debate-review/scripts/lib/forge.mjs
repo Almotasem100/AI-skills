@@ -415,6 +415,32 @@ function postGitlab(t, pr, body, comments) {
   return { noteId: note.id, discussionIds, url: pr.url };
 }
 
+// LOCAL CHANGE: reconcile publication while the caller holds the PR/head lock.
+function azurePublicationState(threads, pr) {
+  const summaries = new Map();
+  const openInlineAttempts = new Set();
+  for (const thread of threads) {
+    const content = String(thread.comments?.find(comment => !comment.isDeleted && !comment.parentCommentId)?.content ?? '');
+    const summary = content.match(/^<!-- debate-review head=([a-f0-9]+)(?: attempt=(\S+))? /);
+    if (summary?.[1] === pr.head) summaries.set(summary[2], thread);
+    const inline = content.match(/^<!-- debate-review finding=[a-f0-9]{16} head=(\S+)(?: attempt=(\S+))? -->/);
+    const resolved = [2, 3, 4, 5, 'fixed', 'wontFix', 'closed', 'byDesign'].includes(thread.status);
+    if (inline?.[1] === pr.head && !resolved) openInlineAttempts.add(inline[2]);
+  }
+
+  const ownSummary = pr.postAttempt && summaries.get(pr.postAttempt);
+  if (ownSummary) return ownSummary;
+  if (!pr.force && summaries.size) {
+    throw Object.assign(new Error('this head already has a debate-review; use --force to post another'), { exitCode: 3 });
+  }
+  for (const id of openInlineAttempts) {
+    if (id !== pr.postAttempt && !summaries.has(id)) {
+      throw new Error(`unfinished Azure publication (${id ?? 'legacy attempt'}); retry that saved attempt or resolve its partial threads before posting`);
+    }
+  }
+  return null;
+}
+
 /**
  * Azure DevOps has no single "review" object: a review is N inline threads plus one summary thread.
  * Threads are posted first so a failure cannot leave a summary claiming comments that are not there.
@@ -422,7 +448,18 @@ function postGitlab(t, pr, body, comments) {
 function postAzure(t, pr, body, comments) {
   const url = azureRepoApi(t, `/pullRequests/${t.number}/threads`);
   // LOCAL CHANGE: attempt-specific markers also make authorized forced retries idempotent.
-  const existingThreads = azureRest(url).value || [];
+  const existingThreads = (azureRest(url).value || []).filter(thread => !thread.isDeleted);
+  const existingInline = c => {
+    const marker = findingMarker(pr, c);
+    return existingThreads.find(thread =>
+      thread.comments?.some(comment => !comment.isDeleted && String(comment.content).startsWith(marker)));
+  };
+  if (pr.postAttempt) {
+    const completed = azurePublicationState(existingThreads, pr);
+    if (completed) {
+      return { summaryThreadId: completed.id, threadIds: comments.map(existingInline).filter(Boolean).map(thread => thread.id), url: pr.url };
+    }
+  }
   const changes = comments.length && pr.iterationId ? azureIterationChanges(t, pr) : [];
   const changeIds = new Map(changes.map(change => [change.item?.path, change.changeTrackingId]));
   const threadIds = [];
@@ -431,8 +468,7 @@ function postAzure(t, pr, body, comments) {
     if (!c.claim) throw new Error('Azure inline comment is missing its finding claim');
     const filePath = c.path.startsWith('/') ? c.path : `/${c.path}`;
     const marker = findingMarker(pr, c);
-    const existing = existingThreads.find(thread =>
-      thread.comments?.some(comment => String(comment.content).includes(marker)));
+    const existing = existingInline(c);
     if (existing) {
       threadIds.push(existing.id);
       continue;
@@ -464,9 +500,8 @@ function postAzure(t, pr, body, comments) {
   }
 
   const headMarker = `<!-- debate-review head=${pr.head}`;
-  const summaryMarker = pr.postAttempt ? `${headMarker} attempt=${pr.postAttempt}` : `${headMarker} main=`;
-  const existingSummary = existingThreads.find(thread =>
-    thread.comments?.some(comment => String(comment.content).includes(summaryMarker)));
+  const existingSummary = !pr.postAttempt && existingThreads.find(thread =>
+    thread.comments?.some(comment => !comment.isDeleted && String(comment.content).startsWith(`${headMarker} main=`)));
   if (existingSummary) return { summaryThreadId: existingSummary.id, threadIds, url: pr.url };
 
   const summaryBody = pr.postAttempt

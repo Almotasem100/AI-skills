@@ -15,9 +15,13 @@ children.spawnSync = (command, args) => {
     const url = after('--url');
     if (after('--method') === 'POST') {
       const payload = JSON.parse(fs.readFileSync(after('--body').slice(1)));
-      if (FIXTURE_FAIL && payload.status === 'closed') return { status: 1, stderr: 'fixture summary failure' };
-      fs.appendFileSync(FIXTURE_LOG, `${JSON.stringify(payload)}\n`);
-      return ok({ id: 1 });
+      if (FIXTURE_FAIL === '1' && payload.status === 'closed') return { status: 1, stderr: 'fixture summary failure' };
+      const id = payload.status === 'closed' ? 2 : 1;
+      fs.appendFileSync(FIXTURE_LOG, `${JSON.stringify({ ...payload, id })}\n`);
+      if (FIXTURE_FAIL === 'lost-response' && payload.status === 'closed') {
+        return { status: 1, stderr: 'fixture summary response lost' };
+      }
+      return ok({ id });
     }
     if (url.includes('/changes?')) return ok({ value: [] });
     if (url.includes('/iterations?')) return ok(fixture('iterations'));

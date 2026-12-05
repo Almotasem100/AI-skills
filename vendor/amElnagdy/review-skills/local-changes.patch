@@ -1,355 +1,17 @@
 diff --git a/README.md b/README.md
-index affb9f2..91ade34 100644
+index 47aa0b9..91ade34 100644
 --- a/README.md
 +++ b/README.md
-@@ -1,172 +1,173 @@
--# review-skills
--
--[![tests](https://img.shields.io/github/actions/workflow/status/amElnagdy/review-skills/tests.yml?branch=master&label=tests)](https://github.com/amElnagdy/review-skills/actions/workflows/tests.yml)
--[![skills.sh](https://www.skills.sh/b/amElnagdy/review-skills)](https://www.skills.sh/amElnagdy/review-skills)
--[![License](https://img.shields.io/github/license/amElnagdy/review-skills)](LICENSE)
--
--**Two models argue over a pull request before anything is posted. You keep the merge.**
--
--`debate-review` has a main reviewer read the PR, a second reviewer try to knock its findings down,
--and the main reviewer make the final call. One review with inline comments lands on the PR, posted
--from your own `gh`, `glab`, or `az` account. `babysit-pr` then works the rounds: verifies each finding, fixes
--the blockers, replies in-thread, resolves, and re-triggers the next review. Both skills run through
--whatever coding agent you already drive (Claude Code, Codex, Cursor, OpenCode, Grok, and others) and
--the model subscriptions you already pay for.
--
--```bash
--npx skills add amElnagdy/review-skills
--```
--
--Then ask your agent:
--
--```text
--Use $debate-review on https://github.com/owner/repo/pull/123
--Use $debate-review --local on this repo before I open a PR.
--Use $babysit-pr on PR 123 until it is ready to merge.
--```
--
--```mermaid
--flowchart LR
--  P["PR or MR"] --> M["Main reviewer<br/>lane review-main"]
--  M -->|"findings"| D["Debate reviewer<br/>lane review-debate"]
--  D -->|"confirm / refute / downgrade / add"| F["Main reviewer<br/>final call"]
--  F --> R["One review<br/>inline P0 / P1 / P2"]
--  R --> B["$babysit-pr<br/>verify, fix, reply, resolve"]
--  B -->|"push, re-run"| M
--```
--
--## The skills
--
--| Skill | Job | Never does |
--| --- | --- | --- |
--| [`debate-review`](skills/debate-review/SKILL.md) | Reviews a GitHub PR, GitLab MR or Azure DevOps PR with two models in sequence and posts non-approval inline comments plus a summary. Findings that survive the debate are posted as agreed; findings the second model refuted but the main reviewer kept are posted as contested, with both sides' reasoning. | Edit code, approve, request changes, post twice for the same head sha. |
--| [`babysit-pr`](skills/babysit-pr/SKILL.md) | Harvests every reviewer thread on the PR (debate-review, Codex, Greptile, any bot), checks each finding against the code, fixes what is real, replies in-thread with evidence and attribution, resolves, and re-runs the review for the next round. Reports when the PR meets the merge gate. | Merge, resolve a thread it did not answer, reply as anyone other than "model on behalf of user". |
--
--## Requirements
--
--- Node 18 or newer.
--- Git 2.31 or newer for Azure DevOps (`--config-env` keeps the access token out of command arguments).
--- `gh` (GitHub), `glab` (GitLab, including self-hosted) or `az` (Azure DevOps) logged in to an account
--  that can comment on the PR. Reviews and replies post as that account. Azure DevOps needs no `az`
--  extension: the script uses `az rest` against the REST API.
--- [delegate-skills](https://github.com/amElnagdy/delegate-skills), which dispatches the reviewer
--  models through the `*-delegate` relays, read-only.
--- Two delegate lanes named `review-main` and `review-debate`. Create them once with `$delegate-setup`:
--
--  ```text
--  Use $delegate-setup to add two lanes: review-main on claude at high effort and review-debate on codex at high effort.
--  ```
--
--  Pick two different implementers. The debate is only worth something when the second model does not
--  share the first one's blind spots. Keep these lanes for the reviewer; if you already use a `debate`
--  lane for plan debates, leave it alone. Only implementers whose relay supports `--read-only` are
--  accepted, so the reviewers cannot touch your tree.
--
--  Reviewers run inside a disposable checkout of the PR head (or a `--local` snapshot). After the
--  diff is computed, project agent config such as `.claude`, `.codex`, `.cursor`, `.opencode`,
--  `opencode.json`, and `.mcp.json` is deleted from that checkout so a PR cannot execute hooks or
--  start MCP servers on the reviewer machine. The commit diff still includes those files. `--local`
--  never modifies your working tree; `--check` also leaves the real tree alone and warns if those
--  paths are present.
--
--  Then confirm both reviewers start on this machine, in about half a minute:
--
--  ```bash
--  node <skill-dir>/scripts/review-pr.mjs --check
--  ```
--
--## What a review looks like
--
--Each finding is one inline comment, anchored to the lines it is about, rendered as a forge alert so
--the colour reads before the words:
--
--| Level | Meaning | Rendered as |
--| --- | --- | --- |
--| P0 | blocking, security | `[!CAUTION]` |
--| P1 | blocking, anything else | `[!WARNING]` |
--| P2 | non-blocking | `[!NOTE]` |
--
--The review body carries a level count table, who reviewed, and a short summary. Each comment and the
--body start with an HTML marker (`<!-- debate-review ... -->`) that `babysit-pr` uses to recognise the
--threads, since they are posted from your account rather than a bot's. One review per head sha: a
--re-run on the same push exits with code 3 instead of posting again. Templates and the marker format
--are in [`comment-format.md`](skills/debate-review/references/comment-format.md); the JSON contract
--between the three passes is in [`schema.md`](skills/debate-review/references/schema.md).
--
--The reviewers are prompted for precision, not volume: blocking bugs with a concrete trigger and wrong
--result, spec and standards violations quoted against the rule, and little else. The second reviewer
--can only refute a finding when it can point at the code that makes it impossible. Findings below the
--confidence floor are dropped before anything is posted.
--
--## GitHub, GitLab and Azure DevOps
--
--| | GitHub | GitLab | Azure DevOps |
--| --- | --- | --- | --- |
--| Review posting | `gh api`, PR review with inline comments | `glab api`, MR discussions with diff positions | `az rest`, one comment thread per finding plus a closed summary thread |
--| Target URL | `/pull/<n>` | `/-/merge_requests/<n>` | `/_git/<repo>/pullrequest/<n>`, on `dev.azure.com` or `*.visualstudio.com` |
--| Spec source (`#123`) | issue | issue | work item |
--| Alert colours | yes | 17.10+ | no, alerts fall back to plain quotes |
--| Thread harvest (babysit-pr) | GraphQL review threads + REST reviews | discussions + notes | not implemented yet |
--| Reply and resolve (babysit-pr) | verified live | implemented, not yet verified on a live instance | not implemented yet |
--| Bot author detection | reliable (`Bot` type) | only when the instance exposes `author.bot`; debate-review threads are found by marker either way | n/a |
--
--Azure DevOps has no single review object, so one debate-review is N inline threads plus one closed summary
--thread carrying the marker. `--force` and the "already reviewed" check read the same marker back off
--the PR's threads, so a re-run on an unchanged head still exits 3.
--
--## Local preview
--
--`--local` reviews the files on disk (committed, uncommitted, and untracked, honoring `.gitignore`)
--against a base branch. It never calls a forge CLI. Reviewers see a throwaway snapshot, not your
--working tree; agent config is stripped from that snapshot the same way as for a PR worktree.
--`--dry-run` still needs a live PR; it only skips the post. The two flags do not combine. Local
--snapshots reject non-UTF-8 Git paths instead of silently changing their bytes.
--
--| Invocation | Source | Forge | Post |
--| --- | --- | --- | --- |
--| `--local` | Working tree snapshot | No | No |
--| `<pr> --dry-run` | Live PR | Yes | No |
--| `<pr>` | Live PR | Yes | Yes |
--
--## Run it by hand
--
--Your agent normally runs these for you. They are here for testing, CI, or when there is no agent in
--the loop. `<skill-dir>` is the directory containing the skill's `SKILL.md`.
--
--```bash
--node "<skill-dir>/scripts/review-pr.mjs" --local                  # working tree; print, no forge
--node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number> --dry-run   # print, do not post
--node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number>             # post
--"<babysit-skill-dir>/scripts/threads.sh" <number>                      # harvest one round as JSON
--```
--
--`review-pr.mjs --help` lists the flags: `--local` to review the working tree with no forge, `--main` /
--`--debate` to override the lanes for one run, `--contested post|drop`, `--min-confidence`, `--timeout`
--(default 30 minutes per reviewer), `--force` to post again on the same head, `--keep` to leave the
+@@ -146,3 +146,4 @@ node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number>             # post
 -temporary worktree or snapshot clone. Every run leaves its briefs, raw model output, and the three JSON
 -documents under `~/.cache/debate-review/<owner>__<repo>/<N>/<head>/` so a surprising review can be
 -traced back to the pass that produced it.
--
--## How this relates to the sibling repos
--
--- [delegate-skills](https://github.com/amElnagdy/delegate-skills) is the transport. `review-pr.mjs`
--  reads your lanes and calls the matching relay; this repo has no model code of its own.
--- [guard-skills](https://github.com/amElnagdy/guard-skills) are review lenses for code an agent just
--  wrote. The reviewers here cannot load them (the relays run the reviewer with skills disabled, on
--  purpose), and they are tuned for a different job than Clean Code checks. Where a guard fits is the
--  babysitter's own fixes: `babysit-pr` runs the matching guard on a fix before pushing it, when one is
--  installed.
--
--## Development
--
--```bash
--node --test test/*.test.mjs
--```
--
--The babysit tests run `threads.sh` end to end against fake `gh` and `glab` binaries in
--`test/fixtures/babysit/`. The debate-review tests drive the Azure forge functions against a fake
--`az` in `test/fixtures/azure/`. Both suites run without network.
--
--## License
--
--[MIT](LICENSE)
-+# review-skills
-+
-+[![tests](https://img.shields.io/github/actions/workflow/status/amElnagdy/review-skills/tests.yml?branch=master&label=tests)](https://github.com/amElnagdy/review-skills/actions/workflows/tests.yml)
-+[![skills.sh](https://www.skills.sh/b/amElnagdy/review-skills)](https://www.skills.sh/amElnagdy/review-skills)
-+[![License](https://img.shields.io/github/license/amElnagdy/review-skills)](LICENSE)
-+
-+**Two models argue over a pull request before anything is posted. You keep the merge.**
-+
-+`debate-review` has a main reviewer read the PR, a second reviewer try to knock its findings down,
-+and the main reviewer make the final call. One review with inline comments lands on the PR, posted
-+from your own `gh`, `glab`, or `az` account. `babysit-pr` then works the rounds: verifies each finding, fixes
-+the blockers, replies in-thread, resolves, and re-triggers the next review. Both skills run through
-+whatever coding agent you already drive (Claude Code, Codex, Cursor, OpenCode, Grok, and others) and
-+the model subscriptions you already pay for.
-+
-+```bash
-+npx skills add amElnagdy/review-skills
-+```
-+
-+Then ask your agent:
-+
-+```text
-+Use $debate-review on https://github.com/owner/repo/pull/123
-+Use $debate-review --local on this repo before I open a PR.
-+Use $babysit-pr on PR 123 until it is ready to merge.
-+```
-+
-+```mermaid
-+flowchart LR
-+  P["PR or MR"] --> M["Main reviewer<br/>lane review-main"]
-+  M -->|"findings"| D["Debate reviewer<br/>lane review-debate"]
-+  D -->|"confirm / refute / downgrade / add"| F["Main reviewer<br/>final call"]
-+  F --> R["One review<br/>inline P0 / P1 / P2"]
-+  R --> B["$babysit-pr<br/>verify, fix, reply, resolve"]
-+  B -->|"push, re-run"| M
-+```
-+
-+## The skills
-+
-+| Skill | Job | Never does |
-+| --- | --- | --- |
-+| [`debate-review`](skills/debate-review/SKILL.md) | Reviews a GitHub PR, GitLab MR or Azure DevOps PR with two models in sequence and posts non-approval inline comments plus a summary. Findings that survive the debate are posted as agreed; findings the second model refuted but the main reviewer kept are posted as contested, with both sides' reasoning. | Edit code, approve, request changes, post twice for the same head sha. |
-+| [`babysit-pr`](skills/babysit-pr/SKILL.md) | Harvests every reviewer thread on the PR (debate-review, Codex, Greptile, any bot), checks each finding against the code, fixes what is real, replies in-thread with evidence and attribution, resolves, and re-runs the review for the next round. Reports when the PR meets the merge gate. | Merge, resolve a thread it did not answer, reply as anyone other than "model on behalf of user". |
-+
-+## Requirements
-+
-+- Node 18 or newer.
-+- Git 2.31 or newer for Azure DevOps (`--config-env` keeps the access token out of command arguments).
-+- `gh` (GitHub), `glab` (GitLab, including self-hosted) or `az` (Azure DevOps) logged in to an account
-+  that can comment on the PR. Reviews and replies post as that account. Azure DevOps needs no `az`
-+  extension: the script uses `az rest` against the REST API.
-+- [delegate-skills](https://github.com/amElnagdy/delegate-skills), which dispatches the reviewer
-+  models through the `*-delegate` relays, read-only.
-+- Two delegate lanes named `review-main` and `review-debate`. Create them once with `$delegate-setup`:
-+
-+  ```text
-+  Use $delegate-setup to add two lanes: review-main on claude at high effort and review-debate on codex at high effort.
-+  ```
-+
-+  Pick two different implementers. The debate is only worth something when the second model does not
-+  share the first one's blind spots. Keep these lanes for the reviewer; if you already use a `debate`
-+  lane for plan debates, leave it alone. Only implementers whose relay supports `--read-only` are
-+  accepted, so the reviewers cannot touch your tree.
-+
-+  Reviewers run inside a disposable checkout of the PR head (or a `--local` snapshot). After the
-+  diff is computed, project agent config such as `.claude`, `.codex`, `.cursor`, `.opencode`,
-+  `opencode.json`, and `.mcp.json` is deleted from that checkout so a PR cannot execute hooks or
-+  start MCP servers on the reviewer machine. The commit diff still includes those files. `--local`
-+  never modifies your working tree; `--check` also leaves the real tree alone and warns if those
-+  paths are present.
-+
-+  Then confirm both reviewers start on this machine, in about half a minute:
-+
-+  ```bash
-+  node <skill-dir>/scripts/review-pr.mjs --check
-+  ```
-+
-+## What a review looks like
-+
-+Each finding is one inline comment, anchored to the lines it is about, rendered as a forge alert so
-+the colour reads before the words:
-+
-+| Level | Meaning | Rendered as |
-+| --- | --- | --- |
-+| P0 | blocking, security | `[!CAUTION]` |
-+| P1 | blocking, anything else | `[!WARNING]` |
-+| P2 | non-blocking | `[!NOTE]` |
-+
-+The review body carries a level count table, who reviewed, and a short summary. Each comment and the
-+body start with an HTML marker (`<!-- debate-review ... -->`) that `babysit-pr` uses to recognise the
-+threads, since they are posted from your account rather than a bot's. One review per head sha: a
-+re-run on the same push exits with code 3 instead of posting again. Templates and the marker format
-+are in [`comment-format.md`](skills/debate-review/references/comment-format.md); the JSON contract
-+between the three passes is in [`schema.md`](skills/debate-review/references/schema.md).
-+
-+The reviewers are prompted for precision, not volume: blocking bugs with a concrete trigger and wrong
-+result, spec and standards violations quoted against the rule, and little else. The second reviewer
-+can only refute a finding when it can point at the code that makes it impossible. Findings below the
-+confidence floor are dropped before anything is posted.
-+
-+## GitHub, GitLab and Azure DevOps
-+
-+| | GitHub | GitLab | Azure DevOps |
-+| --- | --- | --- | --- |
-+| Review posting | `gh api`, PR review with inline comments | `glab api`, MR discussions with diff positions | `az rest`, one comment thread per finding plus a closed summary thread |
-+| Target URL | `/pull/<n>` | `/-/merge_requests/<n>` | `/_git/<repo>/pullrequest/<n>`, on `dev.azure.com` or `*.visualstudio.com` |
-+| Spec source (`#123`) | issue | issue | work item |
-+| Alert colours | yes | 17.10+ | no, alerts fall back to plain quotes |
-+| Thread harvest (babysit-pr) | GraphQL review threads + REST reviews | discussions + notes | not implemented yet |
-+| Reply and resolve (babysit-pr) | verified live | implemented, not yet verified on a live instance | not implemented yet |
-+| Bot author detection | reliable (`Bot` type) | only when the instance exposes `author.bot`; debate-review threads are found by marker either way | n/a |
-+
-+Azure DevOps has no single review object, so one debate-review is N inline threads plus one closed summary
-+thread carrying the marker. `--force` and the "already reviewed" check read the same marker back off
-+the PR's threads, so a re-run on an unchanged head still exits 3.
-+
-+## Local preview
-+
-+`--local` reviews the files on disk (committed, uncommitted, and untracked, honoring `.gitignore`)
-+against a base branch. It never calls a forge CLI. Reviewers see a throwaway snapshot, not your
-+working tree; agent config is stripped from that snapshot the same way as for a PR worktree.
-+`--dry-run` still needs a live PR; it only skips the post. The two flags do not combine. Local
-+snapshots reject non-UTF-8 Git paths instead of silently changing their bytes.
-+
-+| Invocation | Source | Forge | Post |
-+| --- | --- | --- | --- |
-+| `--local` | Working tree snapshot | No | No |
-+| `<pr> --dry-run` | Live PR | Yes | No |
-+| `<pr>` | Live PR | Yes | Yes |
-+
-+## Run it by hand
-+
-+Your agent normally runs these for you. They are here for testing, CI, or when there is no agent in
-+the loop. `<skill-dir>` is the directory containing the skill's `SKILL.md`.
-+
-+```bash
-+node "<skill-dir>/scripts/review-pr.mjs" --local                  # working tree; print, no forge
-+node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number> --dry-run   # print, do not post
-+node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number>             # post
-+"<babysit-skill-dir>/scripts/threads.sh" <number>                      # harvest one round as JSON
-+```
-+
-+`review-pr.mjs --help` lists the flags: `--local` to review the working tree with no forge, `--main` /
-+`--debate` to override the lanes for one run, `--contested post|drop`, `--min-confidence`, `--timeout`
-+(default 30 minutes per reviewer), `--force` to post again on the same head, `--keep` to leave the
 +temporary worktree or snapshot clone. Every run leaves its briefs, relay output and review documents in
 +its own `attempt-*` subdirectory (LOCAL CHANGE). `--local` and `--dry-run` still send briefs to the
 +reviewers and retain them. See the [skill instructions](skills/debate-review/SKILL.md#artifacts) for paths
 +and explicit Azure publication retries.
-+
-+## How this relates to the sibling repos
-+
-+- [delegate-skills](https://github.com/amElnagdy/delegate-skills) is the transport. `review-pr.mjs`
-+  reads your lanes and calls the matching relay; this repo has no model code of its own.
-+- [guard-skills](https://github.com/amElnagdy/guard-skills) are review lenses for code an agent just
-+  wrote. The reviewers here cannot load them (the relays run the reviewer with skills disabled, on
-+  purpose), and they are tuned for a different job than Clean Code checks. Where a guard fits is the
-+  babysitter's own fixes: `babysit-pr` runs the matching guard on a fix before pushing it, when one is
-+  installed.
-+
-+## Development
-+
-+```bash
-+node --test test/*.test.mjs
-+```
-+
-+The babysit tests run `threads.sh` end to end against fake `gh` and `glab` binaries in
-+`test/fixtures/babysit/`. The debate-review tests drive the Azure forge functions against a fake
-+`az` in `test/fixtures/azure/`. Both suites run without network.
-+
-+## License
-+
-+[MIT](LICENSE)
 diff --git a/skills/babysit-pr/SKILL.md b/skills/babysit-pr/SKILL.md
-index 26d68b6..d0d0b25 100644
+index 26d68b6..418e04a 100644
 --- a/skills/babysit-pr/SKILL.md
 +++ b/skills/babysit-pr/SKILL.md
 @@ -18,2 +18,2 @@ nobody resolves, and the real bug in round three gets buried under nitpicks from
@@ -376,8 +38,8 @@ index 26d68b6..d0d0b25 100644
 +and verify local fixes; commit only if separately covered by existing authority. **Never push, post a reply,
 +create a tracking issue or resolve a thread without the user's approval.** Once any authorized fixes pass
 +the gate, show the user in one message: the commits to push (or ask for any missing commit authority), every reply
-+you intend to post (confirmed, rejected, deferred), and any tracking issue to create with its title and
-+description. Push, post, create and resolve only after they say yes. One approval covers the whole round.
++and resolution, any tracking issue with its title and description, and any re-review comment or posted review.
++Carry out only the listed actions once approved. One approval can cover the whole round.
 @@ -150,2 +159,2 @@ Work the round in one pass, not per finding: verify everything, reproduce confir
 -practical, fix them all, run the gate, then commit and push once and confirm the remote SHA. Only
 -then close the loops:
@@ -389,8 +51,27 @@ index 26d68b6..d0d0b25 100644
 +- Rejected: reply with concrete evidence, then resolve. No push needed; these can close as soon as the user
 +  approves the reply (LOCAL CHANGE).
 +- Deferred: create the approved issue, reply with its link, then resolve. <!-- LOCAL CHANGE -->
+@@ -242,2 +252,2 @@ One invocation gets the initial harvest plus at most two consolidated repair pus
+-re-review cycles unless the user explicitly asks to continue. After each push you start the next
+-round yourself. How depends on the reviewer, because they are triggered in three different ways:
++re-review cycles unless the user explicitly asks to continue. Start the next round using the applicable
++trigger below. Posting a review or a trigger comment requires approval covering that action (LOCAL CHANGE):
+@@ -271,3 +281,3 @@ Run the repository's required gate once per consolidated repair push; never reru
+-gate for the same SHA. If the user says "stop", "enough", or "push whatever you have", cancel active
+-polls and long gates, run the smallest relevant check that can finish promptly, publish the safe
+-work, disclose any incomplete gate, and do not trigger another review round.
++gate for the same SHA. On "stop" or "enough", stop the watcher and report the current state without
++publishing. "Push whatever you have" authorizes the requested push subject to applicable gates; it
++does not authorize other posting or a new review round (LOCAL CHANGE).
+@@ -287 +297 @@ candidate, the final head sha. Which reviewer that is depends on the repo.
+-Where Codex is installed, mention `@codex review` after the final push and wait for its reply. A
++Where Codex is installed, post `@codex review` after the final push only if approved, then wait for its reply. A
+@@ -292 +302,2 @@ is how a real finding lands minutes after the merge.
+-Where debate-review is the reviewer (on GitLab it is usually the only one), run it on the final head.
++Where debate-review is the reviewer (on GitLab it is usually the only one), run the posting form on the final
++head only if approved. If the trigger lacks approval, leave the gate pending and report what is needed.
 diff --git a/skills/debate-review/SKILL.md b/skills/debate-review/SKILL.md
-index 6a8486c..24c11e7 100644
+index 6a8486c..dde5290 100644
 --- a/skills/debate-review/SKILL.md
 +++ b/skills/debate-review/SKILL.md
 @@ -41 +41,3 @@ node "<skill-dir>/scripts/review-pr.mjs" <pr-url | number> [--dry-run]
@@ -409,12 +90,14 @@ index 6a8486c..24c11e7 100644
 +<!-- LOCAL CHANGE: unique attempt directories and explicit Azure retry. -->
 +Each invocation creates its own `attempt-*` directory under `--out-dir` or
 +`~/.cache/debate-review/<owner>__<repo>/<N>/<head>/`. It holds `run.json` (review documents, timings,
-@@ -69,0 +75,7 @@ what was posted) plus `main/`, `debate/`, and `final/`, each with the brief sent
+@@ -69,0 +75,9 @@ what was posted) plus `main/`, `debate/`, and `final/`, each with the brief sent
 +Both `--local` and `--dry-run` prevent publication only. The selected reviewers receive the brief,
 +including Spec contents, and the brief and relay output are retained on disk.
 +
 +For an authorized retry of incomplete Azure publication, pass `--retry-saved <attempt-dir>/run.json`
 +with the same PR, base, spec and material review options. No normal invocation replays an earlier payload.
++Resolve partial threads with authorization before starting a different review if the original attempt cannot be
++retried. An exact retry records an already-posted summary when its original response was lost.
 +Publication is serialized on this workstation for the same forge/PR/head. If an interruption leaves a lock,
 +verify the previous publisher is stopped and inspect the remote publication state before removing that lock.
 diff --git a/skills/debate-review/assets/prompts/review-debate.md b/skills/debate-review/assets/prompts/review-debate.md
@@ -432,137 +115,18 @@ index 184d91b..721f659 100644
 +- Specification evidence (LOCAL CHANGE; use this source when deciding Spec findings):
 +{{SPEC}}
 diff --git a/skills/debate-review/references/comment-format.md b/skills/debate-review/references/comment-format.md
-index 7892346..78f6e49 100644
+index 476e6a9..78f6e49 100644
 --- a/skills/debate-review/references/comment-format.md
 +++ b/skills/debate-review/references/comment-format.md
-@@ -1,63 +1,64 @@
--# What gets posted
--
--One review run per head sha. GitHub uses a `COMMENT` review; GitLab and Azure DevOps use comment
--threads plus a summary. None can approve or request changes on the author's behalf. Inline comments
--anchor to `line_start` through `line_end` on the new side of the diff.
--
--## Levels
--
--Severity is shown on the PR as a level, computed by the script from the contract's fields:
--
--| Level | Meaning | Alert |
--| --- | --- | --- |
--| P0 | blocking on the security axis | `[!CAUTION]` (red) |
--| P1 | any other blocking finding | `[!WARNING]` (yellow) |
--| P2 | non-blocking | `[!NOTE]` (blue) |
--
--GitHub and GitLab (17.10+) render those alert blockquotes with colour; anything else, Azure DevOps
--included, shows a plain quote, which still reads.
--
--## Review body
--
--```
--<!-- debate-review head=<sha> main=<implementer> debate=<implementer> agreed=<n> contested=<m> p0=<a> p1=<b> p2=<c> -->
--| Level | Count |
--| --- | ---: |
--| P0 | <a> |
--| P1 | <b> |
--| P2 | <c> |
--| contested | <m> |
--
--**debate-review** on `<sha7>`, main `<implementer>`, second `<implementer>`.
--
--<final.summary>
--```
--
--## Inline comment
--
--```
--<!-- debate-review:<id> status=<agreed|contested> severity=<blocking|non-blocking> level=<P0|P1|P2> -->
--> [!CAUTION | WARNING | NOTE]
--> **<level>, agreed by both reviewers.** <claim>
--
--<evidence>
--
--Suggested: <recommendation>
--
--_<debate_note>_
--```
--
--Azure DevOps prepends `<!-- debate-review finding=<content-hash> head=<sha> [attempt=<id>] -->` to
+@@ -49,0 +50 @@ _<debate_note>_
++<!-- LOCAL CHANGE -->
+@@ -51,3 +52,3 @@ Azure DevOps prepends `<!-- debate-review finding=<content-hash> head=<sha> [att
 -identify threads that landed before a posting failure. A retry without `--force` resumes the exact
 -saved payload from `run.json` before checkout; inline and summary threads are reused, and forced runs
 -use the attempt id to avoid matching an older completed review. `--force` always starts a fresh review.
--
--A contested finding's first line reads `**<level>, contested. The second reviewer disagreed; the
--main reviewer holds it, reasons below.** <claim>`.
--
--## Why the HTML markers
--
--- `babysit-pr` finds these threads by the `<!-- debate-review` marker, not by a `[bot]` author. The
--  review is posted from the user's own account, so there is no bot author to match on.
--- `head=<sha>` lets a re-run detect that this push already has a review and skip it (or `--force`).
--- Replies inside a thread keep babysit-pr's attribution line: `I am <model-slug> writing on behalf of <user>.`
-+# What gets posted
-+
-+One review run per head sha. GitHub uses a `COMMENT` review; GitLab and Azure DevOps use comment
-+threads plus a summary. None can approve or request changes on the author's behalf. Inline comments
-+anchor to `line_start` through `line_end` on the new side of the diff.
-+
-+## Levels
-+
-+Severity is shown on the PR as a level, computed by the script from the contract's fields:
-+
-+| Level | Meaning | Alert |
-+| --- | --- | --- |
-+| P0 | blocking on the security axis | `[!CAUTION]` (red) |
-+| P1 | any other blocking finding | `[!WARNING]` (yellow) |
-+| P2 | non-blocking | `[!NOTE]` (blue) |
-+
-+GitHub and GitLab (17.10+) render those alert blockquotes with colour; anything else, Azure DevOps
-+included, shows a plain quote, which still reads.
-+
-+## Review body
-+
-+```
-+<!-- debate-review head=<sha> main=<implementer> debate=<implementer> agreed=<n> contested=<m> p0=<a> p1=<b> p2=<c> -->
-+| Level | Count |
-+| --- | ---: |
-+| P0 | <a> |
-+| P1 | <b> |
-+| P2 | <c> |
-+| contested | <m> |
-+
-+**debate-review** on `<sha7>`, main `<implementer>`, second `<implementer>`.
-+
-+<final.summary>
-+```
-+
-+## Inline comment
-+
-+```
-+<!-- debate-review:<id> status=<agreed|contested> severity=<blocking|non-blocking> level=<P0|P1|P2> -->
-+> [!CAUTION | WARNING | NOTE]
-+> **<level>, agreed by both reviewers.** <claim>
-+
-+<evidence>
-+
-+Suggested: <recommendation>
-+
-+_<debate_note>_
-+```
-+
-+<!-- LOCAL CHANGE -->
-+Azure DevOps prepends `<!-- debate-review finding=<content-hash> head=<sha> [attempt=<id>] -->` to
 +identify threads that landed before a posting failure. An authorized `--retry-saved <run.json>` reuses
 +the exact attempt only when the current review inputs match. Existing threads from that attempt are
 +reused; a new review uses a different attempt ID.
-+
-+A contested finding's first line reads `**<level>, contested. The second reviewer disagreed; the
-+main reviewer holds it, reasons below.** <claim>`.
-+
-+## Why the HTML markers
-+
-+- `babysit-pr` finds these threads by the `<!-- debate-review` marker, not by a `[bot]` author. The
-+  review is posted from the user's own account, so there is no bot author to match on.
-+- `head=<sha>` lets a re-run detect that this push already has a review and skip it (or `--force`).
-+- Replies inside a thread keep babysit-pr's attribution line: `I am <model-slug> writing on behalf of <user>.`
 diff --git a/skills/debate-review/scripts/lib/dispatch.mjs b/skills/debate-review/scripts/lib/dispatch.mjs
 index 71fe615..8aaec45 100644
 --- a/skills/debate-review/scripts/lib/dispatch.mjs
@@ -579,7 +143,7 @@ index 71fe615..8aaec45 100644
 -  return { text: result.finalMessage || '', seconds };
 +  return { text: result.finalMessage || '', seconds, sessionId: result.sessionId ?? undefined };
 diff --git a/skills/debate-review/scripts/lib/forge.mjs b/skills/debate-review/scripts/lib/forge.mjs
-index 6ddf00e..50160df 100644
+index 6ddf00e..464af8d 100644
 --- a/skills/debate-review/scripts/lib/forge.mjs
 +++ b/skills/debate-review/scripts/lib/forge.mjs
 @@ -237,0 +238 @@ export function fetchPR(t) {
@@ -588,12 +152,60 @@ index 6ddf00e..50160df 100644
 -  return parts.join('\n\n---\n\n').slice(0, 8000);
 +  // LOCAL CHANGE: send the discovered spec without silently truncating requirements.
 +  return `Inferred Spec sources (up to two issue references; coverage may be incomplete):\n${parts.join('\n\n---\n\n')}`;
-@@ -422 +424,2 @@ function postAzure(t, pr, body, comments) {
+@@ -415,0 +418,26 @@ function postGitlab(t, pr, body, comments) {
++// LOCAL CHANGE: reconcile publication while the caller holds the PR/head lock.
++function azurePublicationState(threads, pr) {
++  const summaries = new Map();
++  const openInlineAttempts = new Set();
++  for (const thread of threads) {
++    const content = String(thread.comments?.find(comment => !comment.isDeleted && !comment.parentCommentId)?.content ?? '');
++    const summary = content.match(/^<!-- debate-review head=([a-f0-9]+)(?: attempt=(\S+))? /);
++    if (summary?.[1] === pr.head) summaries.set(summary[2], thread);
++    const inline = content.match(/^<!-- debate-review finding=[a-f0-9]{16} head=(\S+)(?: attempt=(\S+))? -->/);
++    const resolved = [2, 3, 4, 5, 'fixed', 'wontFix', 'closed', 'byDesign'].includes(thread.status);
++    if (inline?.[1] === pr.head && !resolved) openInlineAttempts.add(inline[2]);
++  }
++
++  const ownSummary = pr.postAttempt && summaries.get(pr.postAttempt);
++  if (ownSummary) return ownSummary;
++  if (!pr.force && summaries.size) {
++    throw Object.assign(new Error('this head already has a debate-review; use --force to post another'), { exitCode: 3 });
++  }
++  for (const id of openInlineAttempts) {
++    if (id !== pr.postAttempt && !summaries.has(id)) {
++      throw new Error(`unfinished Azure publication (${id ?? 'legacy attempt'}); retry that saved attempt or resolve its partial threads before posting`);
++    }
++  }
++  return null;
++}
++
+@@ -422 +450,13 @@ function postAzure(t, pr, body, comments) {
 -  const existingThreads = !pr.force ? azureRest(url).value || [] : [];
 +  // LOCAL CHANGE: attempt-specific markers also make authorized forced retries idempotent.
-+  const existingThreads = azureRest(url).value || [];
++  const existingThreads = (azureRest(url).value || []).filter(thread => !thread.isDeleted);
++  const existingInline = c => {
++    const marker = findingMarker(pr, c);
++    return existingThreads.find(thread =>
++      thread.comments?.some(comment => !comment.isDeleted && String(comment.content).startsWith(marker)));
++  };
++  if (pr.postAttempt) {
++    const completed = azurePublicationState(existingThreads, pr);
++    if (completed) {
++      return { summaryThreadId: completed.id, threadIds: comments.map(existingInline).filter(Boolean).map(thread => thread.id), url: pr.url };
++    }
++  }
+@@ -431,2 +471 @@ function postAzure(t, pr, body, comments) {
+-    const existing = existingThreads.find(thread =>
+-      thread.comments?.some(comment => String(comment.content).includes(marker)));
++    const existing = existingInline(c);
+@@ -464,3 +503,2 @@ function postAzure(t, pr, body, comments) {
+-  const summaryMarker = pr.postAttempt ? `${headMarker} attempt=${pr.postAttempt}` : `${headMarker} main=`;
+-  const existingSummary = existingThreads.find(thread =>
+-    thread.comments?.some(comment => String(comment.content).includes(summaryMarker)));
++  const existingSummary = !pr.postAttempt && existingThreads.find(thread =>
++    thread.comments?.some(comment => !comment.isDeleted && String(comment.content).startsWith(`${headMarker} main=`)));
 diff --git a/skills/debate-review/scripts/review-pr.mjs b/skills/debate-review/scripts/review-pr.mjs
-index 2e360d2..766be40 100644
+index 2e360d2..be4c2b0 100644
 --- a/skills/debate-review/scripts/review-pr.mjs
 +++ b/skills/debate-review/scripts/review-pr.mjs
 @@ -14,0 +15 @@ import fs from 'node:fs';
@@ -688,7 +300,7 @@ index 2e360d2..766be40 100644
 +      const current = fetchPR(target);
 +      if (digest(prInputs(current)) !== digest(prInputs(pr))) throw new Error('PR inputs changed; run a fresh review');
 +      if (target.host === 'azure' && current.status !== 'active') throw new Error('Azure PR is no longer active');
-+      if (!force && alreadyReviewed(target, current)) {
++      if (target.host !== 'azure' && !force && alreadyReviewed(target, current)) {
 +        throw Object.assign(new Error('this head already has a debate-review; use --force to post another'), { exitCode: 3 });
 +      }
 +      return postReview(target, { ...current, force, postAttempt }, payload.body, payload.comments);
@@ -786,12 +398,23 @@ index 2e360d2..766be40 100644
 @@ -545 +596 @@ if (invokedAsCli) {
 -    process.exit(1);
 +    process.exit(error.exitCode ?? 1);
+diff --git a/test/fixtures/azure/threads.json b/test/fixtures/azure/threads.json
+index da6fc88..21f6194 100644
+--- a/test/fixtures/azure/threads.json
++++ b/test/fixtures/azure/threads.json
+@@ -2 +2 @@
+-  "count": 4,
++  "count": 3,
+@@ -6,2 +6 @@
+-    { "id": 7020, "comments": [{ "id": 1, "content": "<!-- debate-review finding=3eed62e15df67cee head=49793f1fec6cd58262e25752b79be791c68eb474 -->\none" }] },
+-    { "id": 7021, "comments": [{ "id": 1, "content": "<!-- debate-review finding=3eed62e15df67cee head=49793f1fec6cd58262e25752b79be791c68eb474 attempt=forced-test -->\none" }] }
++    { "id": 7020, "status": "fixed", "comments": [{ "id": 1, "content": "<!-- debate-review finding=3eed62e15df67cee head=49793f1fec6cd58262e25752b79be791c68eb474 -->\none" }] }
 diff --git a/test/fixtures/publication-stub.cjs b/test/fixtures/publication-stub.cjs
 new file mode 100644
-index 0000000..ad2721b
+index 0000000..5f86147
 --- /dev/null
 +++ b/test/fixtures/publication-stub.cjs
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,62 @@
 +// LOCAL CHANGE: offline, Windows/POSIX fixture for the review CLI's publication flow.
 +const fs = require('node:fs');
 +const path = require('node:path');
@@ -809,9 +432,13 @@ index 0000000..ad2721b
 +    const url = after('--url');
 +    if (after('--method') === 'POST') {
 +      const payload = JSON.parse(fs.readFileSync(after('--body').slice(1)));
-+      if (FIXTURE_FAIL && payload.status === 'closed') return { status: 1, stderr: 'fixture summary failure' };
-+      fs.appendFileSync(FIXTURE_LOG, `${JSON.stringify(payload)}\n`);
-+      return ok({ id: 1 });
++      if (FIXTURE_FAIL === '1' && payload.status === 'closed') return { status: 1, stderr: 'fixture summary failure' };
++      const id = payload.status === 'closed' ? 2 : 1;
++      fs.appendFileSync(FIXTURE_LOG, `${JSON.stringify({ ...payload, id })}\n`);
++      if (FIXTURE_FAIL === 'lost-response' && payload.status === 'closed') {
++        return { status: 1, stderr: 'fixture summary response lost' };
++      }
++      return ok({ id });
 +    }
 +    if (url.includes('/changes?')) return ok({ value: [] });
 +    if (url.includes('/iterations?')) return ok(fixture('iterations'));
@@ -851,7 +478,7 @@ index 0000000..ad2721b
 +};
 +syncBuiltinESMExports();
 diff --git a/test/review-pr.test.mjs b/test/review-pr.test.mjs
-index 8c231dc..ed399f3 100644
+index 8c231dc..ecffb82 100644
 --- a/test/review-pr.test.mjs
 +++ b/test/review-pr.test.mjs
 @@ -3 +3 @@ import assert from 'node:assert/strict';
@@ -907,7 +534,7 @@ index 8c231dc..ed399f3 100644
 +    }),
 +    dryRun: () => promisify(execFile)(process.execPath, [...args, '--dry-run'], { env }),
 +    posted: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [],
-@@ -347,39 +351,30 @@ test('review-pr: Azure resumes an interrupted post from the saved payload', () =
+@@ -347,39 +351,36 @@ test('review-pr: Azure resumes an interrupted post from the saved payload', () =
 -  fs.writeFileSync(path.join(out, 'run.json'), JSON.stringify(savedRun));
 -  fs.writeFileSync(path.join(forceOut, 'run.json'), JSON.stringify(savedRun));
 -  const bins = [path.join(ROOT, 'test/fixtures/azure-git/bin'), path.join(ROOT, 'test/fixtures/azure/bin')];
@@ -957,6 +584,12 @@ index 8c231dc..ed399f3 100644
 +  const [attempt] = fs.readdirSync(f.out);
 +  const evidence = path.join(f.out, attempt, 'run.json');
 +  const original = fs.readFileSync(evidence, 'utf8');
++  for (const flags of [[], ['--force']]) {
++    const fresh = f.run(flags);
++    assert.equal(fresh.status, 1, fresh.stderr);
++    assert.match(fresh.stderr, /unfinished Azure publication/);
++    assert.equal(f.posted().length, 1);
++  }
 +  const retry = ['--retry-saved', evidence];
 +  for (const [args, env, spec] of [
 +    [retry, { FIXTURE_BASE: 'a'.repeat(40) }, f.spec],
@@ -977,7 +610,7 @@ index 8c231dc..ed399f3 100644
 +  for (const role of ['main', 'debate', 'final']) {
 +    assert.ok(fs.readFileSync(path.join(f.out, attempt, role, 'brief.md'), 'utf8').includes(f.spec), role);
 +    assert.equal(JSON.parse(original).stages[role].sessionId, `fixture-${role}`);
-@@ -389,17 +384,25 @@ test('review-pr: Azure resumes an interrupted post from the saved payload', () =
+@@ -389,17 +390,39 @@ test('review-pr: Azure resumes an interrupted post from the saved payload', () =
 -test('review-pr: a corrupt Azure run log falls back to a normal review', () => {
 -  const script = path.join(ROOT, 'skills/debate-review/scripts/review-pr.mjs');
 -  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-azure-corrupt-repo-'));
@@ -995,6 +628,20 @@ index 8c231dc..ed399f3 100644
 -  } finally {
 -    fs.rmSync(repo, { recursive: true, force: true });
 -    fs.rmSync(out, { recursive: true, force: true });
++test('review-pr: exact Azure retry reconciles a lost summary response without reposting', t => {
++  const f = publicationFixture(t);
++  const failed = f.run([], { FIXTURE_FAIL: 'lost-response' });
++  assert.equal(failed.status, 1);
++  assert.match(failed.stderr, /fixture summary response lost/);
++  const [attempt] = fs.readdirSync(f.out);
++  const retry = f.run(['--retry-saved', path.join(f.out, attempt, 'run.json')]);
++  assert.equal(retry.status, 0, retry.stderr);
++  assert.deepEqual(f.posted().map(post => post.status), ['active', 'closed']);
++  const [retried] = fs.readdirSync(f.out).filter(name => name !== attempt);
++  const evidence = JSON.parse(fs.readFileSync(path.join(f.out, retried, 'run.json'), 'utf8'));
++  assert.equal(evidence.postResult.summaryThreadId, 2);
++});
++
 +test('review-pr: publication rechecks eligibility and preserves previous attempt evidence', t => {
 +  const f = publicationFixture(t);
 +  fs.mkdirSync(f.out);
@@ -1020,7 +667,7 @@ index 8c231dc..ed399f3 100644
 +    const evidence = JSON.parse(fs.readFileSync(path.join(directory, 'run.json'), 'utf8'));
 +    assert.equal(evidence.outDir, directory);
 +    assert.equal(evidence.stages.final.doc.findings[0].status, 'agreed');
-@@ -406,0 +410,20 @@ test('review-pr: a corrupt Azure run log falls back to a normal review', () => {
+@@ -406,0 +430,20 @@ test('review-pr: a corrupt Azure run log falls back to a normal review', () => {
 +  assert.deepEqual(f.posted(), []);
 +});
 +
@@ -1041,5 +688,5 @@ index 8c231dc..ed399f3 100644
 +  }), /simulated publication failure/);
 +  assert.equal(withPublicationLock(root, identity, () => 'published'), 'published');
 +  assert.deepEqual(fs.readdirSync(root), []);
-@@ -634 +656,0 @@ test('makeWorktree: post-checkout hooks in the clone do not run', () => {
+@@ -634 +676,0 @@ test('makeWorktree: post-checkout hooks in the clone do not run', () => {
 -

@@ -77,5 +77,7 @@ including Spec contents, and the brief and relay output are retained on disk.
 
 For an authorized retry of incomplete Azure publication, pass `--retry-saved <attempt-dir>/run.json`
 with the same PR, base, spec and material review options. No normal invocation replays an earlier payload.
+Resolve partial threads with authorization before starting a different review if the original attempt cannot be
+retried. An exact retry records an already-posted summary when its original response was lost.
 Publication is serialized on this workstation for the same forge/PR/head. If an interruption leaves a lock,
 verify the previous publisher is stopped and inspect the remote publication state before removing that lock.

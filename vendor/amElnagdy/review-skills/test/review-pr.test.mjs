@@ -358,6 +358,12 @@ test('review-pr: Azure retry binds the saved payload to revisions, spec and opti
   const [attempt] = fs.readdirSync(f.out);
   const evidence = path.join(f.out, attempt, 'run.json');
   const original = fs.readFileSync(evidence, 'utf8');
+  for (const flags of [[], ['--force']]) {
+    const fresh = f.run(flags);
+    assert.equal(fresh.status, 1, fresh.stderr);
+    assert.match(fresh.stderr, /unfinished Azure publication/);
+    assert.equal(f.posted().length, 1);
+  }
   const retry = ['--retry-saved', evidence];
   for (const [args, env, spec] of [
     [retry, { FIXTURE_BASE: 'a'.repeat(40) }, f.spec],
@@ -379,6 +385,20 @@ test('review-pr: Azure retry binds the saved payload to revisions, spec and opti
     assert.ok(fs.readFileSync(path.join(f.out, attempt, role, 'brief.md'), 'utf8').includes(f.spec), role);
     assert.equal(JSON.parse(original).stages[role].sessionId, `fixture-${role}`);
   }
+});
+
+test('review-pr: exact Azure retry reconciles a lost summary response without reposting', t => {
+  const f = publicationFixture(t);
+  const failed = f.run([], { FIXTURE_FAIL: 'lost-response' });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /fixture summary response lost/);
+  const [attempt] = fs.readdirSync(f.out);
+  const retry = f.run(['--retry-saved', path.join(f.out, attempt, 'run.json')]);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.deepEqual(f.posted().map(post => post.status), ['active', 'closed']);
+  const [retried] = fs.readdirSync(f.out).filter(name => name !== attempt);
+  const evidence = JSON.parse(fs.readFileSync(path.join(f.out, retried, 'run.json'), 'utf8'));
+  assert.equal(evidence.postResult.summaryThreadId, 2);
 });
 
 test('review-pr: publication rechecks eligibility and preserves previous attempt evidence', t => {

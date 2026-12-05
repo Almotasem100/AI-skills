@@ -137,8 +137,8 @@ In a review-only assignment, verify and return findings. Where implementation is
 and verify local fixes; commit only if separately covered by existing authority. **Never push, post a reply,
 create a tracking issue or resolve a thread without the user's approval.** Once any authorized fixes pass
 the gate, show the user in one message: the commits to push (or ask for any missing commit authority), every reply
-you intend to post (confirmed, rejected, deferred), and any tracking issue to create with its title and
-description. Push, post, create and resolve only after they say yes. One approval covers the whole round.
+and resolution, any tracking issue with its title and description, and any re-review comment or posted review.
+Carry out only the listed actions once approved. One approval can cover the whole round.
 
 - Reproduce first where you can. A probe that fails before the fix and passes after is what separates
   a real fix from a plausible edit. This matters most on findings you initially disagreed with. Those
@@ -249,8 +249,8 @@ it was deferred. Not just a title.
 ## Re-trigger within a fixed budget
 
 One invocation gets the initial harvest plus at most two consolidated repair pushes and two
-re-review cycles unless the user explicitly asks to continue. After each push you start the next
-round yourself. How depends on the reviewer, because they are triggered in three different ways:
+re-review cycles unless the user explicitly asks to continue. Start the next round using the applicable
+trigger below. Posting a review or a trigger comment requires approval covering that action (LOCAL CHANGE):
 
 - debate-review is a local script, not a bot, and it works on both forges. You run it, it does the
   whole review while you wait, and it exits once the review is posted. Nothing to mention, nothing
@@ -278,9 +278,9 @@ test-only, documentation-only, or nit-only push gets a round. The merge gate bel
 the last push went unreviewed.
 
 Run the repository's required gate once per consolidated repair push; never rerun an already-passing
-gate for the same SHA. If the user says "stop", "enough", or "push whatever you have", cancel active
-polls and long gates, run the smallest relevant check that can finish promptly, publish the safe
-work, disclose any incomplete gate, and do not trigger another review round.
+gate for the same SHA. On "stop" or "enough", stop the watcher and report the current state without
+publishing. "Push whatever you have" authorizes the requested push subject to applicable gates; it
+does not authorize other posting or a new review round (LOCAL CHANGE).
 
 Rounds should shrink. If round three is as large as round one, something systematic is wrong. Say
 so rather than grinding. Findings that recur in the same shape usually mean the fix addressed a
@@ -294,12 +294,13 @@ reviewed SHA, and unavailable reviewers. Never describe an unreviewed head as cl
 The merge gate is an explicit clean round from the repo's primary reviewer on the exact merge
 candidate, the final head sha. Which reviewer that is depends on the repo.
 
-Where Codex is installed, mention `@codex review` after the final push and wait for its reply. A
+Where Codex is installed, post `@codex review` after the final push only if approved, then wait for its reply. A
 clean round is Codex saying so in plain words ("no findings", "good job") against the final head. No
 reply yet is not a pass. Codex answers 8 to 15 minutes after a push, and merging inside that window
 is how a real finding lands minutes after the merge.
 
-Where debate-review is the reviewer (on GitLab it is usually the only one), run it on the final head.
+Where debate-review is the reviewer (on GitLab it is usually the only one), run the posting form on the final
+head only if approved. If the trigger lacks approval, leave the gate pending and report what is needed.
 A clean round is all three of: its round body present in `.reviews` with `debate_head` equal to the
 final head sha, `debate_agreed` and `debate_contested` both zero, and no unresolved reviewer threads.
 If the body is missing (a run can fail after posting inline comments), the gate has not been met;

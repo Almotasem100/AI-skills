@@ -306,7 +306,7 @@ function publishReview(target, pr, force, postAttempt, payload) {
       const current = fetchPR(target);
       if (digest(prInputs(current)) !== digest(prInputs(pr))) throw new Error('PR inputs changed; run a fresh review');
       if (target.host === 'azure' && current.status !== 'active') throw new Error('Azure PR is no longer active');
-      if (!force && alreadyReviewed(target, current)) {
+      if (target.host !== 'azure' && !force && alreadyReviewed(target, current)) {
         throw Object.assign(new Error('this head already has a debate-review; use --force to post another'), { exitCode: 3 });
       }
       return postReview(target, { ...current, force, postAttempt }, payload.body, payload.comments);

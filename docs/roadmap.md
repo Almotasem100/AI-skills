@@ -19,10 +19,10 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
   work. A replacement writer needs process or session evidence that the previous implementer stopped or never
   started. The setup utility and all 19 relay folders are refresh-supported; Gemini-enabled installations need the
   overlay-based refresh path.
-- **Verification:** the last root `npm test` passed 51/51. The corrected focused Agy lane smoke passes; the full Windows
+- **Verification:** AI-skills root `npm test` includes offline comparator regressions. The focused Agy lane smoke passes; the full Windows
   delegate matrix remains incomplete after a 600-second timeout and a later run stopped early. The latest full
-   review-skills run after the junction fix reported 45/75 passing, 28 failures and 2 skips. Individual failure
-   equivalence remains unverified; the junction regression passes. See the December 2026 reconciliation record.
+  review-skills run after the junction fix reported 45/75 passing, 28 failures and 2 skips. Individual failure
+  equivalence remains unverified; the junction regression passes. See the December 2026 reconciliation record.
   Gemini overlay application, relay-parity and focused smoke checks passed.
   Behavior in installed hosts is checked with the [native-smoke pack](../test/native-smoke/README.md) and has not
   been rerun.
