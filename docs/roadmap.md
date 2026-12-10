@@ -10,7 +10,7 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
 - **Skills:** nine first-party skills in `skills/`, with vendored and pinned third-party skills listed in
   [manifest.md](../manifest.md).
 - **Upstream snapshots:** delegate-skills `70b879e2` with Gemini kept in its separate overlay; review-skills
-  `d86102bd`; guard-skills `95a54f2e`; vendored `two-axis-review` `e4d08bbd`. The five source-installed Pocock
+  `d86102bd` with lane-model reporting; OpenCode includes the selective incomplete-cost fix. Guard-skills `95a54f2e`; vendored `two-axis-review` `e4d08bbd`. The five source-installed Pocock
   skills remain pinned to `5863806d`.
 - **Repository layout** (2026-11 cleanup): installable instructions are in `instructions/`, historical audits and logs
   are in `docs/records/`, and the tests check behavior and structure, not exact wording.

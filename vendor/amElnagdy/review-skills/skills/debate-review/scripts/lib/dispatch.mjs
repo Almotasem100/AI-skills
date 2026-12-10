@@ -43,6 +43,29 @@ export function resolveRole(role, { explicit, lane, cwd }) {
   return { implementer: entry.implementer, lane, model: entry.model, effort: entry.effort, variant: entry.variant };
 }
 
+// LOCAL CHANGE: selective upstream reviewer identity port (46a176a7).
+/** `opencode/big-pickle`, or `claude/sonnet` when the model is not already implementer-qualified. */
+export function reviewerLabel({ implementer, model } = {}) {
+  if (!model) return implementer;
+  return model.startsWith(`${implementer}/`) ? model : `${implementer}/${model}`;
+}
+
+/**
+ * True when both roles resolve to the same CLI and the same model. A model missing on either side
+ * leaves them indistinguishable, so it counts as the same reviewer.
+ */
+export function sameReviewer(a, b) {
+  if (!a?.implementer || !b?.implementer || a.implementer !== b.implementer) return false;
+  return !a.model || !b.model || reviewerLabel(a) === reviewerLabel(b);
+}
+
+/** The warning text, or null when the two roles are actually distinct reviewers. */
+export function sameReviewerWarning(a, b) {
+  if (!sameReviewer(a, b)) return null;
+  const label = a.model && b.model ? reviewerLabel(a) : a.implementer;
+  return `main and debate are both ${label}; the debate is worth more with two different reviewers`;
+}
+
 // ---------- read-only capability ----------
 
 const probeCache = new Map();
@@ -78,7 +101,7 @@ export function dispatch({ role, who, brief, cwd, outDir, timeout }) {
   if (who.lane) args.push('--lane', who.lane);
 
   // LOCAL CHANGE: relay capability discovery is not effective isolation verification.
-  log(`${role}: ${who.implementer}${who.lane ? ` (lane ${who.lane})` : ''} (requested read-only; enforcement depends on route) …`);
+  log(`${role}: ${reviewerLabel(who)}${who.lane ? ` (lane ${who.lane})` : ''} (requested read-only; enforcement depends on route) …`);
   const started = Date.now();
   const proc = spawnSync('node', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
   const seconds = Math.round((Date.now() - started) / 1000);

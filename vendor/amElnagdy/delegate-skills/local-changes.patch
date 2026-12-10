@@ -2280,7 +2280,7 @@ index 27fac26..bacba31 100644
 +Preserve user and pre-existing work and partial evidence. Reuse applicable standing authority
 +without asking again. Two limits on that
 diff --git a/skills/opencode-delegate/references/dispatch-and-poll.md b/skills/opencode-delegate/references/dispatch-and-poll.md
-index 918908b..5169a85 100644
+index 918908b..468af6f 100644
 --- a/skills/opencode-delegate/references/dispatch-and-poll.md
 +++ b/skills/opencode-delegate/references/dispatch-and-poll.md
 @@ -37,3 +37,3 @@ Options:
@@ -2290,11 +2290,16 @@ index 918908b..5169a85 100644
 +| `--read-only` | **LOCAL CHANGE:** shortcut for `--agent plan`, requesting review/diagnosis without edits; effective host permissions apply, not an enforced sandbox. |
 +| `--variant <name>` | Provider reasoning effort (e.g. `high`, `max`, `minimal`). Version-gated: opencode 2.x replaced the `--variant` flag with the `provider/model#variant` model value, so the relay joins the dials there (`2.0.11`'s `run --help` documents that format and ships no `--variant` flag); on 1.x the relay still passes `--variant`. The relay probes the version before every dispatch. **LOCAL CHANGE:** on 2.x a supplied variant requires an explicit or lane-resolved model even on resume; otherwise omit both to inherit the session model. |
 +| `--no-auto` | The relay passes `opencode`'s `--auto` (auto-approve permissions) **by default** so a headless run doesn't hang on a prompt; `--no-auto` drops it and honors the agent's own permission config instead. A `--read-only`/`plan` run never gets `--auto`; **LOCAL CHANGE:** that does not revoke tool access already permitted by host configuration. |
-@@ -97,0 +98,3 @@ process has exited and `result.json` is written — not when a status line says
+@@ -68 +68,3 @@ touched-files report shows only OpenCode's edits and nothing of the helper's own
+-- `cost` — total run cost in USD, summed from the step events (`null` if none were reported)
++- `cost` — total run cost in USD, summed from the step events. `null` if none were reported, or if
++  a step started with no closing `step_finish` (opencode 2.x omits it for the final step), since the
++  sum would then be partial
+@@ -97,0 +100,3 @@ process has exited and `result.json` is written — not when a status line says
 +Before any write retry, confirm from process or session evidence that the prior implementer
 +stopped or never started. <!-- LOCAL CHANGE -->
 +
-@@ -165,2 +168,4 @@ If you ever want it, raw `opencode run` is fine for one-offs — you just give u
+@@ -165,2 +170,4 @@ If you ever want it, raw `opencode run` is fine for one-offs — you just give u
 -The helper never commits — by design, not omission. The robust contract is: OpenCode edits the working
 -tree, the orchestrator reviews and commits. See [review-and-land.md](review-and-land.md).
 +The helper never commits — by design, not omission. OpenCode edits without committing. The
@@ -2436,7 +2441,7 @@ index d1ae519..bf629ac 100644
 -commit it yourself (see [review-and-land.md](review-and-land.md)).
 +commit only if authorized (see [review-and-land.md](review-and-land.md)).
 diff --git a/skills/opencode-delegate/scripts/relay.mjs b/skills/opencode-delegate/scripts/relay.mjs
-index 3af5303..571068c 100644
+index 3af5303..0ac4460 100644
 --- a/skills/opencode-delegate/scripts/relay.mjs
 +++ b/skills/opencode-delegate/scripts/relay.mjs
 @@ -22 +22,3 @@
@@ -2459,6 +2464,26 @@ index 3af5303..571068c 100644
 -  // only reads, so it doesn't need auto-approval anyway.
 +  // LOCAL CHANGE: never auto-approve a plan run's ask-gated actions. This omission
 +  // does not revoke tools or writes already allowed by the host configuration.
+@@ -593,0 +597,7 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
++  // LOCAL CHANGE: selective upstream cost correction (d2a17a9).
++  // opencode 2.x emits no step_finish for a run's final step (#147), so that step's cost never
++  // reaches the stream. When a step started and never finished, the sum is partial: report the
++  // cost as unknown (null) rather than as an undercount.
++  let stepsStarted = 0;
++  let stepsFinished = 0;
++  const reportedCost = () => (sawCost && stepsFinished >= stepsStarted ? Number(totalCost.toFixed(6)) : null);
+@@ -613,0 +624,2 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
++    if (event.type === "step_start") stepsStarted += 1;
++    if (event.type === "step_finish") stepsFinished += 1;
+@@ -700 +712 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
+-        cost: sawCost ? Number(totalCost.toFixed(6)) : null,
++        cost: reportedCost(),
+@@ -738 +750 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
+-    const result = writeResult({ status: "failed", exitCode: 1, signal: null, sessionId, finalMessage: assembleFinal(), touchedFiles: gitTouchedFiles(opts.cd), cost: sawCost ? totalCost : null, error: String(err && err.message ? err.message : err) });
++    const result = writeResult({ status: "failed", exitCode: 1, signal: null, sessionId, finalMessage: assembleFinal(), touchedFiles: gitTouchedFiles(opts.cd), cost: reportedCost(), error: String(err && err.message ? err.message : err) });
+@@ -762 +774 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
+-      cost: sawCost ? Number(totalCost.toFixed(6)) : null,
++      cost: reportedCost(),
 diff --git a/skills/pi-delegate/SKILL.md b/skills/pi-delegate/SKILL.md
 index 9f2046b..fe21a3f 100644
 --- a/skills/pi-delegate/SKILL.md
@@ -3107,6 +3132,27 @@ index 92cf6d9..7a8c028 100644
 @@ -76 +79 @@ tells you where to look first, and the DECISIONS section is how you catch defens
 -turns before they reach your commit.
 +turns before you accept the diff.
+diff --git a/test/fixtures/fake-cli.cjs b/test/fixtures/fake-cli.cjs
+index fb47998..3ce5817 100644
+--- a/test/fixtures/fake-cli.cjs
++++ b/test/fixtures/fake-cli.cjs
+@@ -625,0 +626,16 @@ if (["omp-success", "omp-error"].includes(process.env.SMOKE_MODE)) {
++} else if (["opencode-v2-tool-run", "opencode-v2-text-only"].includes(process.env.SMOKE_MODE)) {
++  // opencode 2.x event shapes (#147): the final step has no step_finish. A run with one tool
++  // call emits two step_start events but one step_finish; a tool-free run emits only text.
++  const sid = "ses_smoke_opencode_v2";
++  const emit = (value) => fs.writeSync(1, `${JSON.stringify(value)}\n`);
++  process.stdin.resume();
++  process.stdin.on("end", () => {
++    if (process.env.SMOKE_MODE === "opencode-v2-tool-run") {
++      emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });
++      emit({ type: "tool_use", sessionID: sid, part: { type: "tool", tool: "read" } });
++      emit({ type: "step_finish", sessionID: sid, part: { type: "step-finish", cost: 0.001 } });
++      emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });
++    }
++    emit({ type: "text", sessionID: sid, part: { id: "prt_1", type: "text", text: "pong" } });
++    process.exit(0);
++  });
 diff --git a/test/relay/agy.mjs b/test/relay/agy.mjs
 index d95a2d0..f77412d 100644
 --- a/test/relay/agy.mjs
@@ -3163,3 +3209,32 @@ index 6ca4e24..2dc7175 100644
 @@ -1078 +1076 @@ if (observation === "models") {
 -      agyLaneArgs.includes("--dangerously-skip-permissions") &&
 +      !agyLaneArgs.includes("--dangerously-skip-permissions") &&
+diff --git a/test/relay/opencode.mjs b/test/relay/opencode.mjs
+index bc6b4b0..d46deb1 100644
+--- a/test/relay/opencode.mjs
++++ b/test/relay/opencode.mjs
+@@ -134,0 +135,24 @@ export async function runOpencode(h) {
++  // opencode 2.x leaves the final step without a step_finish (#147). The sum of the steps that
++  // did finish is partial, so cost is unknown (null), not an undercount; a tool-free run, which
++  // reports no step at all, stays null too. The fully closed stream above still sums to 0.0035.
++  for (const mode of ["opencode-v2-tool-run", "opencode-v2-text-only"]) {
++    const outDir = join(h.scratch, `out-${mode}`);
++    const run = spawnSync(process.execPath, [
++      h.relayPath("opencode"),
++      "--brief", h.briefPath,
++      "--cd", workDir,
++      "--out-dir", outDir,
++      "--model", "fake/model",
++    ], {
++      env: { ...h.baseEnv, SMOKE_MODE: mode, SMOKE_VERSION: "opencode v2.0.20" },
++      encoding: "utf8",
++    });
++    const value = existsSync(join(outDir, "result.json")) ? h.result(outDir) : {};
++    h.check(`${mode}: an unfinished final step leaves cost unknown, not partial`,
++      run.status === 0 &&
++      value.status === "completed" &&
++      value.sessionId === "ses_smoke_opencode_v2" &&
++      value.finalMessage === "pong" &&
++      value.cost === null);
++  }
++

@@ -1,5 +1,9 @@
 # Upstream: review-skills
 
+## LOCAL CHANGE — selective upstream port
+
+Ported 46a176a7 on the existing d86102bd baseline. The review body, dispatch log and --check identify configured lane models. Machine-readable reviewer markers keep the implementer identifiers. Existing effort, variant and attempt binding are preserved.
+
 | | |
 |---|---|
 | Source | https://github.com/amElnagdy/review-skills |

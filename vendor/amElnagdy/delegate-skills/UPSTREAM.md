@@ -1,5 +1,9 @@
 # Upstream: delegate-skills
 
+## LOCAL CHANGE — selective upstream port
+
+Ported d2a17a9 on the existing 70b879e2 baseline. OpenCode reports an unknown cost when the event stream lacks a finish for a started step. The regression uses a fake CLI.
+
 | | |
 |---|---|
 | Source | https://github.com/amElnagdy/delegate-skills |
