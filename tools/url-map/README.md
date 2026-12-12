@@ -15,8 +15,9 @@ output paths); see the header of `url-map.mjs`. Paths in the config are relative
 `@Api`/`@ApiMethod`, `withUrl(...)` + `getQueue(...)`, `cron.yaml`, `queue.yaml`, `dispatch.yaml`, `pom.xml`
 compiler excludes, a frontend URL-constants file. Commented-out code is ignored and counted separately.
 
-**Writes:** one TSV (one row per handler URL, plus one per target nothing serves; header = source commit and
-date) and one Markdown summary (counts, problems by type, anything it couldn't resolve).
+**Writes:** one TSV (one row per handler URL, plus one per target nothing serves; metadata header) and one Markdown
+summary. Both show the generation date and source provenance for the backend and any configured frontend. The
+summary also lists counts, problems by type, and unresolved inputs.
 
 **Regenerate** after each ported slice. The `handler_at` / `called_by` references can be proven with
 `skills/work-closeout/scripts/check-citations.mjs <tsv> --root <backend repo> --root <frontend repo>`.

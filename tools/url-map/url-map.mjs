@@ -81,7 +81,13 @@ const joinUrlPath = (...parts) => "/" + parts.map((p) => (p ?? "").replace(/^\/+
 function balanced(text, openIdx, open = "(", close = ")") {
   let depth = 0;
   for (let i = openIdx; i < text.length; i++) {
-    if (text[i] === '"') { i = text.indexOf('"', i + 1); if (i < 0) break; continue; }
+    if (text[i] === '"' || text[i] === "'") {
+      const quote = text[i];
+      while (++i < text.length && text[i] !== quote) {
+        if (text[i] === "\\") i++;
+      }
+      continue;
+    }
     if (text[i] === open) depth++;
     else if (text[i] === close && --depth === 0) return { inner: text.slice(openIdx + 1, i), end: i };
   }
@@ -267,21 +273,33 @@ const dispatch = simpleYamlList(dispatchYaml, "url");
 counts.cron = cron.length; counts.queues = queues.length; counts.dispatch = dispatch.length;
 
 // frontend URL constants
-if (cfg.frontend?.file) {
-  const f = abs(cfg.frontend.file), feRoot = abs(cfg.frontend.repoRoot) ?? dirname(f);
+const frontendFile = abs(cfg.frontend?.file);
+const frontendRoot = abs(cfg.frontend?.repoRoot) ?? (frontendFile ? dirname(frontendFile) : undefined);
+let frontendPrefixIssue;
+if (frontendFile) {
+  const f = frontendFile, feRoot = frontendRoot;
   const src = stripComments(readFileSync(f, "utf8"));
-  const consts = new Map([...src.matchAll(/export\s+const\s+(\w+)\s*=\s*'([^']*)'/g)].map((m) => [m[1], { value: m[2], idx: m.index }]));
+  // Require a declaration boundary so a quoted beginning of a computed value is not a literal.
+  const consts = new Map([...src.matchAll(/^[ \t]*export[ \t]+const[ \t]+(\w+)[ \t]*=[ \t]*(["'])((?:(?!\2)[^\\\r\n])*)\2[ \t]*(?=;|(?![\s\S])|\r?\n[ \t]*(?:export\b|const\b|(?![\s\S])))/gm)]
+    .map((m) => [m[1], { value: m[3], idx: m.index }]));
   const prefix = cfg.frontend.prefixConst ? consts.get(cfg.frontend.prefixConst)?.value : "";
-  for (const obj of cfg.frontend.objects ?? []) {
-    const m = src.match(new RegExp(String.raw`export\s+const\s+${obj}\s*=\s*\{`));
+  if (prefix === undefined) {
+    frontendPrefixIssue = `frontend prefix ${cfg.frontend.prefixConst} unresolved in ${rel(feRoot, f)} (missing or dynamic); dependent caller paths omitted`;
+    unresolved.push(frontendPrefixIssue);
+  }
+  for (const obj of prefix === undefined ? [] : cfg.frontend.objects ?? []) {
+    const m = src.match(new RegExp(String.raw`export\s+const\s+${escapeRe(obj)}\s*=\s*\{`));
     if (!m) { unresolved.push(`frontend object ${obj} not found in ${rel(feRoot, f)}`); continue; }
     const { inner } = balanced(src, m.index + m[0].length - 1, "{", "}");
     const off = m.index + m[0].length;
-    for (const e of inner.matchAll(/(\w+)\s*:\s*'([^']*)'/g)) {
+    for (const entry of inner.matchAll(/(?:^|,)\s*(\w+)\s*:\s*(?:(["'])((?:(?!\2)[^\\\r\n])*)\2\s*(?=,|$)|([^,\r\n]+))/g)) {
+      if (!entry[2]) {
+        unresolved.push(`frontend ${obj}.${entry[1]} is not a plain string: ${entry[4].trim()}`);
+        continue;
+      }
       counts.frontend++;
-      callers.push({ url: joinUrlPath(prefix, e[2]), kind: "frontend", at: `${rel(feRoot, f)}:${lineAt(src, off + e.index)}` });
+      callers.push({ url: joinUrlPath(prefix, entry[3]), kind: "frontend", at: `${rel(feRoot, f)}:${lineAt(src, off + entry.index + entry[0].indexOf(entry[1]))}` });
     }
-    for (const e of inner.matchAll(/(\w+)\s*:\s*(?![\s'])([^,\n]+)/g)) unresolved.push(`frontend ${obj}.${e[1]} is not a plain string: ${e[2].trim()}`);
   }
   for (const [name, c] of consts) {
     if (name === cfg.frontend.prefixConst || !c.value.startsWith("/")) continue;
@@ -348,21 +366,30 @@ for (const r of rows) for (const c of r.called_by) {
 }
 
 // ---------- output ----------
-const git = (...args) => execFileSync("git", ["-C", repoRoot, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-let commit = "unknown";
-try {
-  const sha = git("rev-parse", "--short", "HEAD");
-  const dirty = git("status", "--porcelain");
-  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-  commit = `${branch} @ ${sha}${dirty ? " + uncommitted changes" : ""}`;
-} catch { /* not a git repo (git's stderr is suppressed): keep "unknown" */ }
+function provenance(root, explicitState) {
+  if (!root) return "unknown";
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const sha = git("rev-parse", "--short", "HEAD");
+    const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+    const dirty = git("status", "--porcelain");
+    return `${branch} @ ${sha}${dirty ? " + uncommitted changes" : explicitState ? " (clean)" : ""}`;
+  } catch {
+    return "unknown";
+  }
+}
+const backendSource = provenance(repoRoot, Boolean(cfg.frontend));
+const frontendSource = cfg.frontend ? provenance(frontendRoot, true) : undefined;
+const tsvSources = cfg.frontend
+  ? `backend source: ${backendSource} · frontend source: ${frontendSource}`
+  : `source: ${backendSource}`;
 const now = new Date();
 const pad = (n) => String(n).padStart(2, "0");
 const generated = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())} (local time)`;
 const all = [...rows, ...orphanRows].sort((a, b) => a.url.localeCompare(b.url) || a.kind.localeCompare(b.kind));
 const cols = ["url", "kind", "http", "handler", "handler_at", "status", "called_by", "scheduled_by", "routed_to", "auth_note", "problems"];
 const cell = (v) => (Array.isArray(v) ? v.join("; ") : v instanceof Set ? [...v].sort().join(" ") : v ?? "").toString().replace(/[\t\r\n]+/g, " ");
-const tsv = [`# url-map · source: ${commit} · generated ${generated} · do not edit (regenerate with AI-skills/tools/url-map)`, cols.join("\t"), ...all.map((r) => cols.map((c) => cell(r[c])).join("\t"))].join("\n") + "\n";
+const tsv = [`# url-map · ${tsvSources}${frontendPrefixIssue ? ` · ${cell(frontendPrefixIssue)}` : ""} · generated ${generated} · do not edit (regenerate with AI-skills/tools/url-map)`, cols.join("\t"), ...all.map((r) => cols.map((c) => cell(r[c])).join("\t"))].join("\n") + "\n";
 
 const byProblem = {};
 for (const r of all) for (const p of r.problems) (byProblem[p] ??= []).push(r);
@@ -382,7 +409,7 @@ const explain = {
 };
 const md = `# URL map — summary
 
-Generated ${generated} from **${commit}** by \`AI-skills/tools/url-map\`. Do not edit: regenerate. Full table:
+Generated ${generated} from ${cfg.frontend ? `backend **${backendSource}** and frontend **${frontendSource}**` : `**${backendSource}**`} by \`AI-skills/tools/url-map\`. Do not edit: regenerate. Full table:
 \`${basename(abs(cfg.outTsv) ?? "url-map.tsv")}\` (one row per handler URL, plus one per target nothing serves).
 
 This is a source parse, not runtime evidence. Before relying on a routing or security finding (for example a login

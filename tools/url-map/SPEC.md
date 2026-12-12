@@ -9,8 +9,9 @@ a question with a recommendation; the owner accepted all recommendations (rounds
    Cloud Endpoints `@ApiMethod` (a second API class such as a developer endpoint is kind `endpoints-dev`),
    task-queue `withUrl(...)`, `cron.yaml`, `queue.yaml`, `dispatch.yaml`; plus the new Angular frontend's URL
    constants (`api-urls.const.ts`). Not callers from a deleted legacy frontend.
-3. **Output:** a generated TSV (`<name>.tsv`) with a header naming the source commit and
-   date, plus a Markdown summary (`<name>.md`) with a "problems found" section. The hand-classified triage
+3. **Output:** a generated TSV (`<name>.tsv`) plus a Markdown summary (`<name>.md`) with a "problems found" section. Both
+   record the date and backend revision and working-tree state. With frontend input configured, both also
+   show separate frontend provenance. Unknown provenance means Git could not establish it. The hand-classified triage
    TSV is never touched; the two join on the Java method name.
 4. **Code:** `AI-skills/tools/url-map/`, Node 18+, no dependencies, generic for Java web apps (servlets,
    JAX-RS, App Engine yaml, Cloud Endpoints); repo paths are arguments; no project names inside.
@@ -31,7 +32,8 @@ a question with a recommendation; the owner accepted all recommendations (rounds
     handler gets its own row with an empty handler and `NO_HANDLER`.
 11. **Endpoints URLs:** `/_ah/api/<api>/<version>/<path>`; with no `path`, `<name>` + `DEFAULT_PATH_GUESSED`.
 12. **Matching:** servlet rules (exact, `/prefix/*`, `*.ext`); App Engine dispatch globs; frontend constants as
-    prefix + path. Several matching handlers → list all + `AMBIGUOUS`.
+    prefix + path. Single- and double-quoted static literals are supported. A missing or dynamic configured
+    prefix is reported as unresolved and dependent caller paths are omitted. Several matching handlers → list all + `AMBIGUOUS`.
 13. **Done means:** counts match a plain grep of the same annotations (found + in comments = grep total) or every
     gap is explained; known facts from the validation project are reproduced (a dispatch or cron target with no
     handler, a handler excluded from the build, a new-package handler); `handler_at` citations pass

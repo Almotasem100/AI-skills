@@ -19,6 +19,8 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
   work. A replacement writer needs process or session evidence that the previous implementer stopped or never
   started. The setup utility and all 19 relay folders are refresh-supported; Gemini-enabled installations need the
   overlay-based refresh path.
+- **URL map:** generated maps record backend and configured frontend provenance separately. Unresolved
+  frontend prefixes are reported with dependent caller paths omitted.
 - **Verification:** final stabilization reported AI-skills 57/57, HDC policy 6/6, focused review CLI 9/9 and all
   three original reviewers accepted. Both affected masters synchronized and nine installed items refreshed with parity.
   Full historical Windows suite equivalence, full delegate matrix and native-host verification remain incomplete.
