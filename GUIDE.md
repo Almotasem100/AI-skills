@@ -21,8 +21,8 @@ host files you select. For the ZadLoop desktop app, the effective file is `~/.ag
 `DSH_AGENTS_HOME` overrides it; the copy in OpenCode's config directory alone was not picked up there. Check in a
 fresh session that the host actually loaded the instructions.
 
-**This repo is the source; the folders above are installed copies.** They do not update themselves: after changing
-something here, re-run the relevant copy lines. Both folders start with a dot, so Windows Explorer may hide them.
+**This repo is the source; the folders above are installed copies.** Use §6 to refresh them or add a skill.
+Both folders start with a dot, so Windows Explorer may hide them.
 If you are upgrading from the old names `session-closeout` or `scenario-test-cases`, confirm `work-closeout` and
 `qa-scenarios` work before removing the old folders.
 
@@ -92,7 +92,7 @@ Prepare `$geminiSource` first with
 [`overlays/gemini-delegate/README.md`](overlays/gemini-delegate/README.md#prepare-gemini-enabled-installation-from-this-repository),
 in the same PowerShell session. It supplies the matching `delegate-setup` and the `gemini-delegate` relay.
 
-### Copy block (PowerShell)
+### Copy block (PowerShell, fresh installs only)
 
 Set `$setup`, then answer the prompts. Choosing delegation also installs `plan-debate` and the optional profile
 files; installing them does not activate them. Before overwriting a host instruction file, the block saves a
@@ -183,9 +183,9 @@ if (-not (Test-Path $pocock)) { git clone --quiet --bare https://github.com/matt
 git -C $pocock cat-file -e "$pin^{commit}" 2>$null; if ($LASTEXITCODE) { git -C $pocock fetch --quiet origin $pin }
 $extract = Join-Path $env:TEMP "ai-skills-pinned-$(Get-Random)"; New-Item -ItemType Directory $extract | Out-Null
 git -C $pocock archive --format=tar -o "$extract\pinned.tar" $pin ($pinned | ForEach-Object { "skills/" + ($_ -replace '\\', '/') })
-if ($LASTEXITCODE) { Remove-Item -Recurse -Force $extract; throw "Could not extract pinned commit $pin; nothing copied." }
+if ($LASTEXITCODE) { Remove-Item -Recurse -Force $extract; throw "Could not extract pinned commit $pin; no pinned skills copied." }
 tar -xf "$extract\pinned.tar" -C $extract
-if ($LASTEXITCODE) { Remove-Item -Recurse -Force $extract; throw "Could not unpack pinned skills; nothing copied." }
+if ($LASTEXITCODE) { Remove-Item -Recurse -Force $extract; throw "Could not unpack pinned skills; no pinned skills copied." }
 foreach ($t in $targets) { foreach ($p in $pinned) { Copy-Item -Recurse -Force "$extract\skills\$p" $t } }
 Remove-Item -Recurse -Force $extract
 
@@ -300,9 +300,18 @@ to your configured lanes. Example:
   each one up under `~/.config/ai-skills/refresh-backups/`, and verifies the copy. It never adds or removes skills.
   Host instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are only reported unless you pass
   `--host-instructions`. An installed Gemini relay is kept unless you pass `--gemini`, which rebuilds it from the vendored delegate-skills plus\n  the overlay in this checkout.
-  Use the §3 copy block only for a new machine or to add skills.
+- **Add a skill:** reserve the full §3 block for fresh installs. Copy only the requested folder and any
+  missing required companions (e.g. `delegate-setup` for a relay). Stop if a planned destination exists;
+  use refresh above for updates. For standalone `plan-debate`, set `$target` to the host's skills directory
+  and run from the repo root:
+  ```powershell
+  $dest = Join-Path $target 'plan-debate'
+  if (Test-Path -LiteralPath $dest) { throw "Already installed: $dest" } else {
+    Copy-Item -Recurse -LiteralPath 'skills/plan-debate' -Destination $dest
+  }
+  ```
 - **Vendor copies:** follow each `UPSTREAM.md` to take upstream updates without losing local changes.
-- **Pinned skills:** read the upstream changes, update the commit in `manifest.md` and in the copy block, re-run it.
+- **Pinned skills:** read the upstream changes, update the commit in `manifest.md` and in the copy block, then use refresh above.
   To change a pinned skill, move it to `vendor/` first (as was done for `two-axis-review`).
 
 ---
