@@ -60,6 +60,11 @@ holds this SKILL.md):
 "<skill-dir>/scripts/threads.sh" <N> > /tmp/pr-<N>-round-<k>.json
 ```
 
+On GitHub, also inspect `.codex` for the Codex App summary and its exact-head state; neither an empty
+`.threads` nor an empty `.reviews` establishes a clean round. If `.codex_lookup_failed` is true,
+the summary is unavailable: keep the Codex gate pending and use the harvested threads and reviews
+as usual.
+
 Never trust a filtered count without its unfiltered twin. Before applying any jq filter to the
 harvest, print the raw totals (`jq '{threads: (.threads|length), reviews: (.reviews|length)}'`) and
 compare. A filter that eliminates 100% of items is presumed broken until the field names are
@@ -265,9 +270,10 @@ trigger below. Posting a review or a trigger comment requires approval covering 
   exits. It prints the review URL; exit code 3 means this head was already reviewed. It reviews
   exactly one head sha per run, so a run after a push always produces a fresh round. A run takes
   10 to 20 minutes.
-- Codex is a GitHub app (there is no GitLab equivalent). Mention `@codex review` in a PR comment,
-  then wait. It answers 8 to 15 minutes later, against whatever head was current when it ran. Check
-  `commit_id` on its review before believing it covers your push.
+- Codex is a GitHub app (there is no GitLab equivalent). Request a round with an approved
+  `@codex review` PR comment if needed. Poll `.codex.code_review` for the current head: completed
+  or failed is terminal; missing or stale state does not cover the push, and a current-head round
+  still in progress is not clean. Follow the existing round budget and posting approval rules.
 - Greptile and similar bots re-review every push on their own. Don't summon them; handle their
   findings when they show up.
 
@@ -294,10 +300,14 @@ reviewed SHA, and unavailable reviewers. Never describe an unreviewed head as cl
 The merge gate is an explicit clean round from the repo's primary reviewer on the exact merge
 candidate, the final head sha. Which reviewer that is depends on the repo.
 
-Where Codex is installed, post `@codex review` after the final push only if approved, then wait for its reply. A
-clean round is Codex saying so in plain words ("no findings", "good job") against the final head. No
-reply yet is not a pass. Codex answers 8 to 15 minutes after a push, and merging inside that window
-is how a real finding lands minutes after the merge.
+<!-- LOCAL CHANGE: selective port of upstream review-skills #21, preserving posting authority. -->
+Where Codex is installed, post `@codex review` after the final push only if approved. Wait for the
+GitHub App summary in the harvest's `.codex` field: a clean round can have no top-level review or
+inline comments. Require `code_review.status: completed`, `on_head: true`, both findings fields
+explicitly false, and no unresolved Codex thread. If a security review ran, require completion
+on the same head and neither findings field true (null is allowed on a completed security review).
+An absent, stale, running or failed code review is not a clean round. A failed review can be
+retried only with approval to post again. Do not use elapsed time as evidence of completion.
 
 Where debate-review is the reviewer (on GitLab it is usually the only one), run the posting form on the final
 head only if approved. If the trigger lacks approval, leave the gate pending and report what is needed.

@@ -623,6 +623,29 @@ if (["omp-success", "omp-error"].includes(process.env.SMOKE_MODE)) {
     emit({ type: "step_finish", sessionID: sid, part: { type: "step-finish", cost: 0.0025 } });
     process.exit(0);
   });
+} else if (["opencode-v2-tool-run", "opencode-v2-text-only", "opencode-v2-missing-cost", "opencode-v2-string-cost", "opencode-v2-zero-cost"].includes(process.env.SMOKE_MODE)) {
+  // LOCAL CHANGE: replay observed and incomplete OpenCode cost-event shapes.
+  const sid = "ses_smoke_opencode_v2";
+  const emit = (value) => fs.writeSync(1, `${JSON.stringify(value)}\n`);
+  process.stdin.resume();
+  process.stdin.on("end", () => {
+    const mode = process.env.SMOKE_MODE;
+    if (mode !== "opencode-v2-text-only") {
+      emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });
+      emit({ type: "tool_use", sessionID: sid, part: { type: "tool", tool: "read" } });
+      emit({ type: "step_finish", sessionID: sid, part: { type: "step-finish", cost: mode === "opencode-v2-zero-cost" ? 0 : 0.001 } });
+      if (mode !== "opencode-v2-zero-cost") {
+        emit({ type: "step_start", sessionID: sid, part: { type: "step-start" } });
+        if (mode !== "opencode-v2-tool-run") {
+          const part = { type: "step-finish" };
+          if (mode === "opencode-v2-string-cost") part.cost = "0.002";
+          emit({ type: "step_finish", sessionID: sid, part });
+        }
+      }
+    }
+    emit({ type: "text", sessionID: sid, part: { id: "prt_1", type: "text", text: "pong" } });
+    process.exit(0);
+  });
 } else if (["muse-success", "muse-unfinished"].includes(process.env.SMOKE_MODE)) {
   if (process.env.SMOKE_ARGS_FILE) fs.writeFileSync(process.env.SMOKE_ARGS_FILE, JSON.stringify(args));
   console.log(JSON.stringify({

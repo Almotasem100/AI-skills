@@ -132,6 +132,34 @@ export async function runOpencode(h) {
       value.opencodeVersion === "opencode v2.0.11");
   }
 
+  // LOCAL CHANGE: partial and absent costs stay unknown; an explicitly reported zero is valid.
+  for (const [mode, expectedCost] of [
+    ["opencode-v2-tool-run", null],
+    ["opencode-v2-text-only", null],
+    ["opencode-v2-missing-cost", null],
+    ["opencode-v2-string-cost", null],
+    ["opencode-v2-zero-cost", 0],
+  ]) {
+    const outDir = join(h.scratch, `out-${mode}`);
+    const run = spawnSync(process.execPath, [
+      h.relayPath("opencode"),
+      "--brief", h.briefPath,
+      "--cd", workDir,
+      "--out-dir", outDir,
+      "--model", "fake/model",
+    ], {
+      env: { ...h.baseEnv, SMOKE_MODE: mode, SMOKE_VERSION: "opencode v2.0.20" },
+      encoding: "utf8",
+    });
+    const value = existsSync(join(outDir, "result.json")) ? h.result(outDir) : {};
+    h.check(`${mode}: confirms the reported cost is ${expectedCost}`,
+      run.status === 0 &&
+      value.status === "completed" &&
+      value.sessionId === "ses_smoke_opencode_v2" &&
+      value.finalMessage === "pong" &&
+      value.cost === expectedCost);
+  }
+
   // Model only: no # join, no --variant anywhere.
   const modelOutDir = join(h.scratch, "out-opencode-model-only");
   const modelArgsFile = join(h.scratch, "args-opencode-model-only");
