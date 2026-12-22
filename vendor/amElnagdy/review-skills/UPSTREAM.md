@@ -9,6 +9,14 @@
 | Local changes | `babysit-pr` asks before publishing; direct CLI invocation resolves symlinked skill paths. The complete patch also normalizes one test-file EOF blank line. Diff in `local-changes.patch`. |
 | Installed subset | `babysit-pr`, `debate-review` |
 
+## LOCAL CHANGE — selective Codex summary port
+
+Ported the read-only Codex summary harvest and fixtures from upstream #21 (`9ddcdad`), keeping the
+vendor baseline unchanged. Only GitHub App summaries are considered; compare the round SHA with
+the actual PR head and preserve local approval for review comments and retries. A failed summary lookup
+leaves Codex unknown without discarding ordinary threads or reviews. A newer malformed summary does
+not fall back to an older clean result.
+
 ## Local change: `babysit-pr` asks before publishing
 Upstream tells the agent: "Don't stop to ask about blockers. Verify, fix, push, keep watching, report what
 you did", and to reply to and resolve rejected findings immediately. My rule is: fix locally, **ask before

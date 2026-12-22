@@ -9,6 +9,12 @@
 | Local changes | Repository links, OpenCode guidance, delegation authority, and Antigravity permission corrections; recorded in `local-changes.patch`. Gemini remains a separate overlay. |
 | Installed subset | `delegate-setup`, `codex-delegate`, `agy-delegate`, `opencode-delegate`; plus `gemini-delegate` via `overlays/gemini-delegate/` |
 
+## LOCAL CHANGE — OpenCode cost reporting
+
+Selectively adapted `d2a17a9` without advancing the vendor baseline. Report cost as unknown when
+steps are unfinished or a step-finish event has no valid cost. Fake-CLI tests exercise those cases,
+a complete stream, no events carrying cost, and a reported zero.
+
 ## Full upstream snapshot — 2026-12-04
 
 Synced `48b53d33` to `70b879e2`. Reviewed the executable changes: fleet resolution adds explicit per-orchestrator selectors, the OpenCode dispatch script adds isolated config and stall handling, and the Copilot dispatch script tightens evidence handling and Windows output-directory grants. Antigravity adds mode diagnostics and Edit-tool scope documentation; a separate upstream change requested Auto on write runs and paired `--read-only` with `--dangerously-skip-permissions`. Those two Antigravity behaviors are not retained locally: see the permission correction below. Shared version probes now allow 60 seconds. No new credential, network, or telemetry behavior was introduced by the reviewed changes.

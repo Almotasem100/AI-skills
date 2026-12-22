@@ -593,7 +593,15 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
 
   let sessionId = opts.session || null;
   let totalCost = 0;
-  let sawCost = false;
+  // LOCAL CHANGE: extend upstream d2a17a9's incomplete-cost guard to invalid finish costs.
+  let stepsStarted = 0;
+  let stepsFinished = 0;
+  let hasInvalidCost = false;
+  const reportedCost = () => (
+    stepsFinished > 0 && stepsFinished >= stepsStarted && !hasInvalidCost && Number.isFinite(totalCost)
+      ? Number(totalCost.toFixed(6))
+      : null
+  );
   const textParts = new Map(); // part.id -> latest text
   const textOrder = []; // part.ids in first-seen order
   const stderrTail = [];
@@ -614,9 +622,12 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
       if (!textParts.has(id)) textOrder.push(id);
       textParts.set(id, event.part.text ?? "");
     }
-    if (event.type === "step_finish" && event.part && typeof event.part.cost === "number") {
-      totalCost += event.part.cost;
-      sawCost = true;
+    if (event.type === "step_start") stepsStarted += 1;
+    if (event.type === "step_finish") {
+      stepsFinished += 1;
+      const cost = event.part?.cost;
+      if (Number.isFinite(cost) && cost >= 0) totalCost += cost;
+      else hasInvalidCost = true;
     }
   });
 
@@ -700,7 +711,7 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
         sessionId,
         finalMessage: assembleFinal(),
         touchedFiles: gitTouchedFiles(opts.cd),
-        cost: sawCost ? Number(totalCost.toFixed(6)) : null,
+        cost: reportedCost(),
         stderrTail: stderrTail.slice(-20),
         error: `the relay was killed by ${sig}; opencode was terminated with it — inspect the working tree before re-dispatching`,
       };
@@ -738,7 +749,7 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
     if (settled) return;
     settled = true;
     clearWatchdog();
-    const result = writeResult({ status: "failed", exitCode: 1, signal: null, sessionId, finalMessage: assembleFinal(), touchedFiles: gitTouchedFiles(opts.cd), cost: sawCost ? totalCost : null, error: String(err && err.message ? err.message : err) });
+    const result = writeResult({ status: "failed", exitCode: 1, signal: null, sessionId, finalMessage: assembleFinal(), touchedFiles: gitTouchedFiles(opts.cd), cost: reportedCost(), error: String(err && err.message ? err.message : err) });
     printSummary(result, run.resultPath);
     process.exit(1);
   });
@@ -762,7 +773,7 @@ function dispatchToOpenCode(opts, brief, run, writeResult, version) {
       sessionId,
       finalMessage,
       touchedFiles: gitTouchedFiles(opts.cd),
-      cost: sawCost ? Number(totalCost.toFixed(6)) : null,
+      cost: reportedCost(),
       ...(succeeded ? {} : { stderrTail: stderrTail.slice(-20) }),
       ...(watchdogFired && !stallFired ? { error: `opencode did not finish within --timeout ${opts.timeout}; killed by the relay watchdog` } : {}),
       ...(stallFired ? { error: `opencode produced no output for --stall-timeout ${opts.stallTimeout}; killed by the relay stall watchdog — inspect the working tree, then resume the session with a delta brief` } : {}),

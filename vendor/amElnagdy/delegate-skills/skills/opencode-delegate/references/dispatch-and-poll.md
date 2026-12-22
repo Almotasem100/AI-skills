@@ -65,7 +65,8 @@ touched-files report shows only OpenCode's edits and nothing of the helper's own
 - `touchedFiles` — `git status --porcelain` lines in the working root: your review starting point.
   `null` (not `[]`) when git can't report — `git` missing, or a non-repo run; `[]` means git ran and
   the tree is clean
-- `cost` — total run cost in USD, summed from the step events (`null` if none were reported)
+- `cost` — total run cost in USD from step-finish events. It is `null` if no finishes are reported,
+  fewer steps finish than start, or any finish lacks a valid nonnegative cost. A reported zero stays zero. <!-- LOCAL CHANGE -->
 - `briefPath` / `eventsPath` / `finalPath` — the exact brief relay sent, the raw JSON event stream, and
   the final-message file
 - `workdir`, `model`, `auto`, `resumed`, `resumeLast`, `stallTimeout` (the `--stall-timeout` you
