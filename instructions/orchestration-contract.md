@@ -230,6 +230,9 @@ to the owner for disposition under **Authorization and checkpoints**. Do not loo
 - **Verification blocked** by login, fixture or infrastructure needs prerequisite recovery or an honest
   verification limit, not unrelated code changes.
 - **Evidence unavailable** means unverified: it proves neither success nor failure.
+- **Access refused** by a permission, sandbox, approval or safety check is a blocker, not an obstacle to route
+  around: do not reach the same effect through another tool, credential, path or software flaw. Report the refusal
+  and any workaround already used.
 - An unrelated existing failure is reported separately unless fixing it is in scope; establish whether this change
   caused it.
 
