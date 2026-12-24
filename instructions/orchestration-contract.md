@@ -50,7 +50,7 @@ hierarchy: inspect, fix, verify and finish.
 | Plan | Author the plan, complete its review, findings disposition and rechecks, then stop before implementation. Answers to open planning questions resume the same planning task, not feature implementation or a new approval interview. Return a reviewed plan or the precise unresolved decisions and limits; a first draft is not a reviewed plan. |
 | Implement | Implement the active work item, with the verification and review needed to call it complete. Publication is not implied. |
 | Review | Review independently and report findings. Fix only when asked to review-and-fix or a broader workflow already authorizes routine fixes. |
-| Catch up | Read-only. Summarize the goal, changes, remaining work, evidence, gaps and next step, then stop. |
+| Catch up | Read-only: change no files, branches, records or remote state. Summarize the goal, changes, remaining work, evidence, gaps and next step, then stop. |
 | Continue | Resume authorized work from reconciled state within existing checkpoints. |
 | Finish | Take the current work item to its natural endpoint within existing authorization. |
 | Take through X / stop before X | X is an explicit checkpoint. |
@@ -77,9 +77,9 @@ Reuse existing project artifacts. These are distinct purposes, not mandatory sep
 | Review evidence | Concise Markdown record of substantive review findings, attributed author responses/dispositions, rechecks and supported reviewer continuation handles. The caller saves returned findings when the reviewer cannot write. |
 | Scratchpad / working state | Current objective/item, stage, completed work, decisions, blockers, verification state and next action, with links to detailed artifacts. |
 
-- For catch-up or resumption, compare potentially stale records with current requirements, working tree, diff,
-  integration base, predecessors and PR status as applicable. Reassess which work is still needed and which
-  evidence holds. Flag unknowns and blockers. Catch-up alone never changes files, branches, records or remote state.
+- Before catching up or resuming from records that may be stale, check the current facts the next step depends on
+  (e.g. requirements, local changes, base, merged predecessors, PR state). Reassess remaining work and evidence;
+  flag unknowns and blockers.
 - Keep original sources authoritative. Add a document only for a distinct audience, required deliverable or real
   continuity need. At meaningful transitions, update compact state with links to plans and reviews instead of
   copying transcripts. A new chat, model or host does not complete work. Use `handoff` only when existing records
@@ -93,8 +93,8 @@ Reuse existing project artifacts. These are distinct purposes, not mandatory sep
 ## Planning convergence
 
 For substantive work, clarify owner-level behavior and scope choices before completing design and planning.
-If words leave a material interaction ambiguous, consider a disposable interactive mockup (e.g. HTML) before implementation.
-Carry the agreed behavior into existing plans or design. The mockup alone grants no approval.
+If a material interaction stays ambiguous in words, consider a disposable interactive mockup; record the agreed
+behavior in the plan or design, since a mockup grants no approval.
 
 The plan is an actionable blueprint, not a script for every edit:
 
@@ -170,6 +170,8 @@ and record the reason and review disposition.
 - The coordinator inspects diffs, scope, verification evidence and review disposition, and returns obvious issues to
   the author. This complements, never replaces, required independent review. Commit ownership grants no
   publication, merge or deployment permission.
+- For a complex diff, the author may offer a code tour: trace the reviewer's questions from entry point to side
+  effects, linking changed code, tests and remaining risks. It supplements, never replaces, required review.
 
 ### Findings and disagreement
 
@@ -284,8 +286,8 @@ When a project uses delivery slices:
   full check after the last relevant edit; earlier targeted checks may resolve a concrete uncertainty. A cosmetic edit does not justify unrelated full-suite or API-regression runs.
 - After a correction, recheck affected behavior; broaden only for new risk, failures or a project gate. Reuse current
   evidence instead of repeating a check because another participant received it.
-- For recurring failures or a repeatable defect pattern, check related cases in scope and correct the underlying
-  cause. Where practical, prevent recurrence with a focused regression test, invariant or automated check.
+- When a confirmed defect reflects a repeatable pattern, check related cases in scope; fix a shared cause within
+  scope, otherwise report it. Where the pattern is likely to recur, add a focused regression test, invariant or check.
   Disposition confirmed defects even when the check that found them was optional.
 - Preserve existing line endings and formatting outside the change; investigate unexpected diff churn.
 - For an intermittent check, keep the failed attempts, investigate, and use bounded repeat runs targeted at that
@@ -337,8 +339,6 @@ For response-only tasks, assess the response against the request. No file is req
 Report delivery, verified acceptance and blockers separately. For consequential checks, give or link the
 prerequisites, commands or steps, expected and observed results, and the next action for any gap. If required
 verification is blocked, acceptance remains pending. Preserve completed work and evidence and apply **Failure and recovery**.
-For a complex diff, offer a walkthrough when useful. Follow the reviewer’s questions from the entry point to
-side effects, linking changed code, tests and remaining risks. Preserve required review.
 
 ## Replacing a capability
 
