@@ -36,7 +36,9 @@ Current state and next steps only. History lives in Git and [docs/records/](reco
 3. Antigravity permits supported use of its unmodified harness, including headless, tool/subagent and ACP
    routes. No Antigravity lane or `agy` executable on PATH was found. Resolve account/model availability and
    corporate data-use authority before first use. Track the upstream ACP references in the research record.
-4. Collect new friction in [friction-log.md](friction-log.md) and review it after a few real tickets.
+4. Use the [focused exercises](../test/native-smoke/review-mechanics.md) when checking catch-up, changes to
+   acceptance tests or UI evidence. Record source checks separately from observed behavior in an installed host.
+5. Collect new friction in [friction-log.md](friction-log.md) and review it after a few real tickets.
 
 ## Deferred
 
