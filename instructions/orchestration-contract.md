@@ -50,7 +50,8 @@ hierarchy: inspect, fix, verify and finish.
 | Plan | Author the plan, complete its review, findings disposition and rechecks, then stop before implementation. Answers to open planning questions resume the same planning task, not feature implementation or a new approval interview. Return a reviewed plan or the precise unresolved decisions and limits; a first draft is not a reviewed plan. |
 | Implement | Implement the active work item, with the verification and review needed to call it complete. Publication is not implied. |
 | Review | Review independently and report findings. Fix only when asked to review-and-fix or a broader workflow already authorizes routine fixes. |
-| Continue | Resume the authorized workflow from recorded state. |
+| Catch up | Read-only. Summarize the goal, changes, remaining work, evidence, gaps and next step, then stop. |
+| Continue | Resume authorized work from reconciled state within existing checkpoints. |
 | Finish | Take the current work item to its natural endpoint within existing authorization. |
 | Take through X / stop before X | X is an explicit checkpoint. |
 | Implement end to end | Applicable preparation, planning/review, implementation, technical review/corrections and authorized environment verification through the requested endpoint. It does not automatically invoke work-closeout. |
@@ -76,11 +77,13 @@ Reuse existing project artifacts. These are distinct purposes, not mandatory sep
 | Review evidence | Concise Markdown record of substantive review findings, attributed author responses/dispositions, rechecks and supported reviewer continuation handles. The caller saves returned findings when the reviewer cannot write. |
 | Scratchpad / working state | Current objective/item, stage, completed work, decisions, blockers, verification state and next action, with links to detailed artifacts. |
 
-- Original sources stay authoritative. Add a document only for a distinct audience, a required deliverable or a
-  real continuity need; one record may serve compatible purposes. Keep full plans and review transcripts out of the
-  compact resume state, while keeping substantive reviews and plans accessible. Update state at meaningful transitions.
-- Project artifacts are the continuity mechanism. A new chat, model or host is not work completion; use `handoff`
-  only when existing records cannot support a real transfer or pause.
+- For catch-up or resumption, compare potentially stale records with current requirements, working tree, diff,
+  integration base, predecessors and PR status as applicable. Reassess which work is still needed and which
+  evidence holds. Flag unknowns and blockers. Catch-up alone never changes files, branches, records or remote state.
+- Keep original sources authoritative. Add a document only for a distinct audience, required deliverable or real
+  continuity need. At meaningful transitions, update compact state with links to plans and reviews instead of
+  copying transcripts. A new chat, model or host does not complete work. Use `handoff` only when existing records
+  cannot support a transfer or pause.
 - Preserve working inputs, design, plans and review/verification evidence for owner inspection. Invoke
   `work-closeout` only on an explicit request to reconcile a genuinely completed item; archival or removal needs
   its own authorization.
@@ -89,8 +92,10 @@ Reuse existing project artifacts. These are distinct purposes, not mandatory sep
 
 ## Planning convergence
 
-For substantive work, clarification/grilling settles owner-level behavior and scope choices before design and
-planning are called complete.
+For substantive work, clarify owner-level behavior and scope choices before completing design and planning.
+If words leave a material interaction ambiguous, consider a disposable interactive mockup (e.g. HTML) before implementation.
+Carry the agreed behavior into existing plans or design. The mockup alone grants no approval.
+
 The plan is an actionable blueprint, not a script for every edit:
 
 - approved behavior, new or changed components and architectural boundaries when relevant;
@@ -203,11 +208,12 @@ need runtime verification.
   persistence/side effects). A correct helper or a test of an unbound method does not show that a visible control
   or registered endpoint reaches it, so verify that tests exercise the claimed boundary. Choose normal, failure,
   retry and navigation/identity-transition paths by risk.
-- **UI:** compare the running layout and interactions with the approved design reference when available. For
-  multi-value behavior, use at least two distinct values and check duplicates where supported. For timing-sensitive
-  open, close or reset behavior, run a representative case with normal transitions/animations enabled. The
-  authorized executor gathers evidence needing mutation or elevated access; reviewers inspect it and may run
-  permitted read-only checks. Record runtime coverage gaps.
+- **UI:** inspect the running layout and interactions at risk, comparing with the approved design when available.
+  Choose viewports, content extremes and states (e.g. loading, empty, error) by likely failure. Check for clipping,
+  overlap and unreachable controls. For multi-value behavior, try at least two distinct values and supported duplicates.
+  For timing-sensitive open, close or reset, run a representative case with normal animations and transitions.
+  The authorized executor gathers evidence requiring writes or elevated access. Reviewers inspect it and may run
+  permitted read-only checks. Report runtime gaps.
 - **Boundaries:** challenge a responsibility boundary with evidence of change cost, implicit coupling or duplicated
   decisions. State what it protects, compare a plausible smaller design and the cost of merging or splitting it.
   Keep useful complexity (integrity, authorization, lifetime); remove avoidable indirection. Repetition is a
@@ -278,7 +284,8 @@ When a project uses delivery slices:
   full check after the last relevant edit; earlier targeted checks may resolve a concrete uncertainty. A cosmetic edit does not justify unrelated full-suite or API-regression runs.
 - After a correction, recheck affected behavior; broaden only for new risk, failures or a project gate. Reuse current
   evidence instead of repeating a check because another participant received it.
-- When a confirmed defect reflects a repeatable pattern, inspect other relevant instances within the affected scope.
+- For recurring failures or a repeatable defect pattern, check related cases in scope and correct the underlying
+  cause. Where practical, prevent recurrence with a focused regression test, invariant or automated check.
   Disposition confirmed defects even when the check that found them was optional.
 - Preserve existing line endings and formatting outside the change; investigate unexpected diff churn.
 - For an intermittent check, keep the failed attempts, investigate, and use bounded repeat runs targeted at that
@@ -295,8 +302,10 @@ evidence supports the fix.
 ### Acceptance baseline
 
 Take consequential acceptance criteria and review rules from a separately identified baseline (target commit or
-approved specification revision). Review changes to assertions, fixtures, expected results or review rules against
-that baseline and keep approved criteria and coverage unless changed under **Authorization and checkpoints**.
+approved specification revision). Never weaken assertions, relax fixtures, skip cases or regenerate expected
+results just to pass. Review test and rule changes against the baseline. Keep approved criteria and coverage
+unless changed under **Authorization and checkpoints**. Justify changed expectations with the approved requirement
+or evidence of a faulty test.
 Record the baseline revision and the tested commit or build, including uncommitted changes when testing a working
 tree. When attributing failures to an existing baseline, retain comparable failed-case identifiers and relevant
 failure evidence; equal aggregate counts alone do not establish equivalence. Recheck affected claims when the candidate or acceptance inputs change. After a branch rewrite, reuse checks
@@ -323,10 +332,13 @@ required checks stay unverified. Preparing QA scenarios does not execute QA.
 Work is complete only when its requested outcome is verified against the applicable acceptance criteria. A
 successful process or captured response alone is not acceptance. For artifact tasks, inspect the expected outputs,
 their required content and applicable checks; an acknowledgment, partial artifact or structural pass is not enough.
-For response-only tasks, assess the response against the request; no file is required. Report delivered outcomes separately from verified acceptance and remaining
-blockers. Required
-verification blocked by the environment leaves overall acceptance pending even when local work is complete: do not
-claim end-to-end success or discard completed work. Preserve the evidence and apply **Failure and recovery**.
+For response-only tasks, assess the response against the request. No file is required.
+
+Report delivery, verified acceptance and blockers separately. For consequential checks, give or link the
+prerequisites, commands or steps, expected and observed results, and the next action for any gap. If required
+verification is blocked, acceptance remains pending. Preserve completed work and evidence and apply **Failure and recovery**.
+For a complex diff, offer a walkthrough when useful. Follow the reviewer’s questions from the entry point to
+side effects, linking changed code, tests and remaining risks. Preserve required review.
 
 ## Replacing a capability
 
